@@ -1,4 +1,4 @@
-"""
+""" 
 Challenge Mode / Devil's Advocate Module (Faz 12).
 Evaluates architectural hypotheses and experimental claims critically.
 Searches paper limitations, detects memory-bandwidth bottlenecks (split/permute),
