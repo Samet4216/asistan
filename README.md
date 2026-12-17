@@ -2,9 +2,9 @@
 
 Local autonomous software engineering assistant and from-scratch neural network research platform.
 
-> **Current Milestone:** `A1 — Core & Model Provider Interface` (building on `M0 — Project Infrastructure`)  
-> Implemented: project infrastructure, layered configuration, structured logging with secret redaction, TaskManager state machine, EventBus, Core Orchestrator, abstract `ModelProvider` interface, local Ollama and external OpenAI-compatible HTTP providers, YAML-driven `ModelRouter`, and CLI commands (`version`, `check-config`, `info`, `models`, `run`).  
-> Not yet implemented: Repository Analyzer (A2), Coding Agent (A3), Sandbox (A4), SQLite persistence & Memory System (A6), and From-Scratch Transformer (Track B).
+> **Current Milestone:** `A2 — Repository Analyzer` (building on `M0` and `A1`)  
+> Implemented: project infrastructure, layered configuration, structured logging with secret redaction, TaskManager state machine, EventBus, Core Orchestrator, abstract `ModelProvider` interface, local Ollama and external OpenAI-compatible HTTP providers, YAML-driven `ModelRouter`, Python AST Repository Analyzer (symbol index, dependency graph, impact analysis, cycle detection, safe Git/repository import), and CLI commands (`version`, `check-config`, `info`, `models`, `run`, `analyze`, `import-repo`).  
+> Not yet implemented: Coding Agent (A3), Sandbox & Test Engine (A4), Debugging Agent (A5), SQLite persistence & Memory System (A6), and From-Scratch Transformer (Track B).
 
 ## Requirements
 
@@ -57,6 +57,14 @@ personal-ai run "Explain gradient clipping in Adam."
 personal-ai run "Write a typed Python binary search function." --task-type coding --max-tokens 256
 personal-ai run "Compute d/dx(x^3 + 2x)." --model local_reasoning --json
 
+# Analyze a local Python repository (AST symbols, dependency graph, impact area)
+personal-ai analyze .
+personal-ai analyze . --symbol Orchestrator --impact personal_ai.models.router
+personal-ai analyze . --json
+
+# Register a local repo or clone a GitHub repo into workspace/imported_repositories
+personal-ai import-repo . --name personal-ai-local
+
 # Module invocation
 python -m personal_ai models
 ```
@@ -88,7 +96,7 @@ mypy
 pytest
 ```
 
-## Current Project Structure (M0 + A1)
+## Current Project Structure (M0 + A1 + A2)
 
 ```text
 .
@@ -120,26 +128,40 @@ pytest
 │       ├── interface/
 │       │   ├── __init__.py
 │       │   └── cli.py
-│       └── models/
+│       ├── models/
+│       │   ├── __init__.py
+│       │   ├── external_provider.py
+│       │   ├── local_provider.py
+│       │   ├── provider.py
+│       │   └── router.py
+│       └── repository/
 │           ├── __init__.py
-│           ├── external_provider.py
-│           ├── local_provider.py
-│           ├── provider.py
-│           └── router.py
+│           ├── analyzer.py
+│           ├── ast_parser.py
+│           ├── dependency_graph.py
+│           ├── git_manager.py
+│           ├── importer.py
+│           └── symbol_index.py
 └── tests/
     ├── __init__.py
     ├── conftest.py
     ├── integration/
     │   ├── __init__.py
-    │   └── test_a1_end_to_end.py
+    │   ├── test_a1_end_to_end.py
+    │   └── test_a2_repository_analysis.py
     └── unit/
         ├── __init__.py
+        ├── test_ast_parser.py
         ├── test_cli.py
         ├── test_config.py
+        ├── test_dependency_graph.py
         ├── test_event_bus.py
+        ├── test_git_manager.py
         ├── test_logging.py
         ├── test_model_providers.py
         ├── test_model_router.py
         ├── test_orchestrator.py
+        ├── test_repository_analyzer.py
+        ├── test_symbol_index.py
         └── test_task_manager.py
 ```

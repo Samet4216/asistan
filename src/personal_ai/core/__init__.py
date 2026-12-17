@@ -3,12 +3,15 @@
 from personal_ai.core.event_bus import WILDCARD_EVENT, DomainEvent, EventBus
 from personal_ai.core.exceptions import (
     ConfigurationError,
+    GitOperationError,
     InvalidTaskTransitionError,
     ModelConnectionError,
     ModelProviderError,
     ModelRoutingError,
     ModelTimeoutError,
     PersonalAIError,
+    RepositoryError,
+    RepositoryImportError,
     TaskError,
     TaskNotFoundError,
 )
@@ -37,6 +40,7 @@ __all__ = [
     "ConfigurationError",
     "DomainEvent",
     "EventBus",
+    "GitOperationError",
     "InvalidTaskTransitionError",
     "ModelConnectionError",
     "ModelProviderError",
@@ -44,6 +48,8 @@ __all__ = [
     "ModelTimeoutError",
     "Orchestrator",
     "PersonalAIError",
+    "RepositoryError",
+    "RepositoryImportError",
     "TaskError",
     "TaskEvent",
     "TaskManager",

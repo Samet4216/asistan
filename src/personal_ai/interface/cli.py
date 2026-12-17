@@ -10,11 +10,17 @@ from typing import Annotated
 import typer
 
 from personal_ai.config import AppSettings, load_settings
-from personal_ai.core.exceptions import ConfigurationError, ModelRoutingError
+from personal_ai.core.exceptions import (
+    ConfigurationError,
+    ModelRoutingError,
+    RepositoryError,
+)
 from personal_ai.core.orchestrator import Orchestrator
 from personal_ai.core.task_manager import TaskStatus, TaskType
 from personal_ai.logging import configure_logging, get_logger
 from personal_ai.models.router import ModelRouter, load_models_config
+from personal_ai.repository.analyzer import RepositoryAnalyzer
+from personal_ai.repository.importer import RepositoryImporter
 
 app = typer.Typer(
     name="personal-ai",
@@ -288,6 +294,135 @@ def run_command(
             err=True,
         )
     typer.echo(record.result or "")
+
+
+@app.command("analyze")
+def analyze_command(
+    path: Annotated[
+        Path,
+        typer.Argument(..., help="Path to a local repository directory to analyze."),
+    ],
+    symbol: Annotated[
+        str | None,
+        typer.Option("--symbol", "-s", help="Filter and show matching symbol definitions."),
+    ] = None,
+    impact: Annotated[
+        str | None,
+        typer.Option(
+            "--impact",
+            help="Show transitive internal modules impacted by changes to this dotted module.",
+        ),
+    ] = None,
+    config: Annotated[
+        Path | None,
+        typer.Option("--config", "-c", help="Optional path to app.yaml."),
+    ] = None,
+    as_json: Annotated[
+        bool,
+        typer.Option("--json", help="Emit complete RepositoryAnalysisReport as JSON."),
+    ] = False,
+) -> None:
+    """Analyze a local repository's structure, Python AST symbols, and dependency graph."""
+    settings = _load_or_exit(config)
+    configure_logging(settings.logging, logs_dir=settings.paths.logs_dir)
+
+    analyzer = RepositoryAnalyzer()
+    try:
+        report, symbol_index, dep_graph = analyzer.analyze_with_index(path)
+    except RepositoryError as exc:
+        typer.echo(f"Repository analysis error: {exc}", err=True)
+        raise typer.Exit(code=1) from exc
+
+    matched_symbols = symbol_index.find_by_name(symbol, exact=False) if symbol else None
+    impacted_modules = dep_graph.impact_area(impact) if impact else None
+
+    if as_json:
+        payload: dict[str, object] = {"report": report.model_dump(mode="json")}
+        if matched_symbols is not None:
+            payload["matched_symbols"] = [s.model_dump(mode="json") for s in matched_symbols]
+        if impacted_modules is not None:
+            payload["impact_area"] = {"module": impact, "impacted_modules": impacted_modules}
+        typer.echo(json.dumps(payload, indent=2, ensure_ascii=False))
+        return
+
+    typer.echo(f"Repository   : {report.repo_name} ({report.root_path})")
+    if report.git_info.is_git_repo:
+        dirty_label = "dirty" if report.git_info.is_dirty else "clean"
+        commit_short = report.git_info.head_commit[:7] if report.git_info.head_commit else "unborn"
+        typer.echo(
+            f"Git          : branch={report.git_info.current_branch} "
+            f"commit={commit_short} ({dirty_label})"
+        )
+    typer.echo(
+        f"Files        : {report.total_files} total | "
+        f"{len(report.python_modules)} Python modules | {len(report.test_files)} test files"
+    )
+    langs = ", ".join(f"{lang}={count}" for lang, count in report.language_counts.items())
+    typer.echo(f"Languages    : {langs}")
+    sym_summary = ", ".join(f"{k}={v}" for k, v in report.symbol_counts.items())
+    typer.echo(f"Symbols      : {sym_summary}")
+    if report.entry_points:
+        typer.echo(f"Entry Points : {', '.join(report.entry_points)}")
+    if report.external_imports:
+        typer.echo(f"External Pkgs: {', '.join(report.external_imports)}")
+    typer.echo(f"Import Cycles: {len(report.dependency_cycles)}")
+    if report.parse_errors:
+        typer.echo(f"Parse Errors : {len(report.parse_errors)}")
+
+    if matched_symbols is not None:
+        typer.echo(f"\nSymbol matches for '{symbol}' ({len(matched_symbols)}):")
+        for sym in matched_symbols:
+            typer.echo(
+                f"  - [{sym.symbol_type}] {sym.qualified_name} "
+                f"({sym.file_path}:{sym.start_line}-{sym.end_line})"
+            )
+
+    if impacted_modules is not None:
+        typer.echo(f"\nImpact area for '{impact}' ({len(impacted_modules)} modules):")
+        for mod in impacted_modules:
+            typer.echo(f"  - {mod}")
+
+
+@app.command("import-repo")
+def import_repo_command(
+    source: Annotated[
+        str,
+        typer.Argument(..., help="Local directory path or remote Git HTTPS URL."),
+    ],
+    name: Annotated[
+        str | None,
+        typer.Option("--name", "-n", help="Optional target repository name."),
+    ] = None,
+    config: Annotated[
+        Path | None,
+        typer.Option("--config", "-c", help="Optional path to app.yaml."),
+    ] = None,
+    as_json: Annotated[
+        bool,
+        typer.Option("--json", help="Emit ImportedRepository metadata as JSON."),
+    ] = False,
+) -> None:
+    """Register a local repository or clone a remote Git repository into workspace."""
+    settings = _load_or_exit(config)
+    configure_logging(settings.logging, logs_dir=settings.paths.logs_dir)
+    importer = RepositoryImporter(workspace_dir=settings.paths.workspace_dir)
+
+    try:
+        is_remote = source.startswith(("https://", "http://", "file://"))
+        imported = (
+            importer.import_remote(source, name=name)
+            if is_remote
+            else importer.import_local(source, name=name)
+        )
+    except RepositoryError as exc:
+        typer.echo(f"Repository import error: {exc}", err=True)
+        raise typer.Exit(code=1) from exc
+
+    if as_json:
+        typer.echo(json.dumps(imported.model_dump(mode="json"), indent=2, ensure_ascii=False))
+        return
+
+    typer.echo(f"Imported ({imported.source_type}): {imported.name} -> {imported.root_path}")
 
 
 def main() -> None:

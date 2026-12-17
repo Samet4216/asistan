@@ -1,8 +1,8 @@
 # Architecture Overview
 
-This document describes the **currently implemented** architecture of Personal Engineering AI (Milestones **M0** and **A1**). Future components listed in `TECHNICAL_SPECIFICATION.md` are intentionally omitted until implemented and verified.
+This document describes the **currently implemented** architecture of Personal Engineering AI (Milestones **M0**, **A1**, and **A2**). Future components listed in `TECHNICAL_SPECIFICATION.md` are intentionally omitted until implemented and verified.
 
-## High-Level Component Flow (M0 + A1)
+## High-Level Component Flow (M0 + A1 + A2)
 
 ```text
 CLI (`personal_ai.interface.cli`)
@@ -10,13 +10,19 @@ CLI (`personal_ai.interface.cli`)
   ▼
 Configuration & Structured Logging (`config.py`, `logging.py`)
   │
-  ▼
-Core Orchestrator (`core/orchestrator.py`)
-  ├── TaskManager (`core/task_manager.py`)  ──► State machine, TaskEvents, AgentRunRecords
-  ├── EventBus (`core/event_bus.py`)        ──► Synchronous domain event pub/sub
-  └── ModelRouter (`models/router.py`)      ──► TaskType -> ModelProvider resolution
-        ├── OllamaProvider (`models/local_provider.py`)
-        └── OpenAICompatibleProvider (`models/external_provider.py`)
+  ├──► Core Orchestrator (`core/orchestrator.py`)
+  │      ├── TaskManager (`core/task_manager.py`)  ──► State machine, TaskEvents, AgentRunRecords
+  │      ├── EventBus (`core/event_bus.py`)        ──► Synchronous domain event pub/sub
+  │      └── ModelRouter (`models/router.py`)      ──► TaskType -> ModelProvider resolution
+  │            ├── OllamaProvider (`models/local_provider.py`)
+  │            └── OpenAICompatibleProvider (`models/external_provider.py`)
+  │
+  └──► Repository Analyzer (`repository/analyzer.py`)
+         ├── RepositoryImporter (`repository/importer.py`)      ──► Local allowlist + safe remote clone
+         ├── PythonASTParser (`repository/ast_parser.py`)       ──► Pluggable SourceParser (Python AST)
+         ├── SymbolIndex (`repository/symbol_index.py`)         ──► Class/function/method index
+         ├── DependencyGraph (`repository/dependency_graph.py`) ──► Imports, impact area, cycle detection
+         └── GitManager (`repository/git_manager.py`)           ──► Shell-free Git metadata & branching
 ```
 
 ## Layers & Responsibilities
@@ -53,7 +59,16 @@ Core Orchestrator (`core/orchestrator.py`)
 - **`OpenAICompatibleProvider` (`external_provider.py`):** HTTP client targeting `/chat/completions`. Reads API keys dynamically from the configured environment variable name (`api_key_env`) and omits credentials from `repr`, `ModelInfo`, and logs.
 - **`ModelRouter` (`router.py`):** Loads declarative provider profiles and routing rules from `config/models.yaml`, supports explicit alias overrides, and walks `fallback_order` when availability probing is enabled.
 
-### 4. CLI Entry Point (`src/personal_ai/interface/cli.py`)
+### 4. Repository Analysis (`src/personal_ai/repository/`)
+
+- **`SourceParser` & `PythonASTParser` (`ast_parser.py`):** Language-extensible parser interface; Python implementation extracts classes, functions, async functions, methods, signatures, decorators, line ranges, docstrings, imports, call targets, and `__main__` guards without crashing on syntax-broken files.
+- **`SymbolIndex` (`symbol_index.py`):** Deterministic lookup by exact/substring name, file path, dotted module name, and symbol type.
+- **`DependencyGraph` (`dependency_graph.py`):** Resolves absolute and relative imports into internal module edges, separates third-party packages from Python stdlib (`sys.stdlib_module_names`), detects directed import cycles, and computes transitive `impact_area(module_name)` for change analysis.
+- **`GitManager` (`git_manager.py`):** Shell-free `subprocess.run(["git", ...])` wrapper enforcing safe branch names, blocking Git option injection, and cloning untrusted repositories with `core.hooksPath` disabled.
+- **`RepositoryImporter` (`importer.py`):** Registers local repositories (with optional allowlist enforcement) or clones remote URLs into `workspace/imported_repositories/` with path-traversal protection.
+- **`RepositoryAnalyzer` (`analyzer.py`):** Builds a filtered file tree (skipping `.git`, `.venv`, caches, and secret/credential files like `.env`, `*.pem`, `*.key`), parses `pyproject.toml`/`requirements.txt`, locates tests and entry points, and returns a serializable `RepositoryAnalysisReport`.
+
+### 5. CLI Entry Point (`src/personal_ai/interface/cli.py`)
 
 Exposes Typer commands:
 - `personal-ai version`
@@ -61,3 +76,5 @@ Exposes Typer commands:
 - `personal-ai info [--json]`
 - `personal-ai models [--check] [--json]`
 - `personal-ai run "<prompt>" [--task-type] [--model] [--max-tokens] [--temperature] [--check-availability] [--json]`
+- `personal-ai analyze <path> [--symbol NAME] [--impact MODULE] [--json]`
+- `personal-ai import-repo <source> [--name NAME] [--json]`

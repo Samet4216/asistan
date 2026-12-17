@@ -148,3 +148,51 @@ Implemented Milestone **A1** on temporary branch `feat/a1-core-model-interface`:
 
 - **Track A / A2 (Repository Analyzer):** Local and GitHub repository import, file tree, Python AST parser, symbol index, import/dependency graph, and README inspection.
 - **Track B / B0 (Parallel, optional):** Tensor operations, shape assertions, and numerical gradient checking.
+
+
+---
+
+## 2026-12-17 — Milestone A2: Repository Analyzer
+
+### Scope
+
+Merged Milestone A1 into `main` (`9bd3645`) and implemented Milestone **A2** on branch `feat/a2-repository-analyzer`:
+- `SourceParser` abstract interface and `PythonASTParser` (`src/personal_ai/repository/ast_parser.py`) extracting classes, methods, async functions, signatures, decorators, docstrings, imports, call targets, `__main__` guards, and graceful syntax-error reporting.
+- `SymbolIndex` (`src/personal_ai/repository/symbol_index.py`) for deterministic lookup by name, file, module, and symbol type.
+- `DependencyGraph` (`src/personal_ai/repository/dependency_graph.py`) resolving internal absolute/relative imports, distinguishing stdlib from third-party packages, computing transitive `impact_area`, and detecting directed import cycles with zero extra dependencies.
+- `GitManager` (`src/personal_ai/repository/git_manager.py`) providing shell-free Git inspection, safe branch creation, diff inspection, and hook-disabled cloning (`core.hooksPath=<devnull>`).
+- `RepositoryImporter` (`src/personal_ai/repository/importer.py`) with optional directory allowlist and path-traversal guards.
+- `RepositoryAnalyzer` (`src/personal_ai/repository/analyzer.py`) building filtered file trees (excluding `.git`, `.venv`, caches, and secret files like `.env`, `*.pem`, `*.key`), parsing `pyproject.toml`/`requirements.txt`, locating tests and entry points, and emitting `RepositoryAnalysisReport`.
+- CLI commands `personal-ai analyze <path> [--symbol] [--impact] [--json]` and `personal-ai import-repo <source> [--name] [--json]`.
+
+### Engineering Decisions
+
+1. **Zero-Dependency Graph Engine vs. NetworkX**
+   - **Problem:** Build an internal module dependency graph supporting transitive impact analysis and cycle detection.
+   - **Selected approach:** Implemented adjacency sets, BFS impact traversal, and canonical DFS cycle detection in pure typed Python (`dependency_graph.py`).
+   - **Alternatives considered:** Adding `networkx` (`TECHNICAL_SPECIFICATION.md` notes "NetworkX (gerektiğinde)").
+   - **Trade-offs:** Zero additional dependency, strict mypy typing without untyped graph stubs, and sub-millisecond analysis on medium repositories. Can still export to NetworkX later if complex centrality/clustering metrics are needed.
+   - **Verification:** `tests/unit/test_dependency_graph.py` and live self-analysis.
+
+2. **Security Hardening for Untrusted Repositories**
+   - **Problem:** Imported repositories and README files must be treated as untrusted data (`AGENTS.md` Section 9).
+   - **Selected approach:** Excluded secret files (`.env`, `.env.*` except templates, `*.pem`, `*.key`, `credentials.json`, etc.) and symlinks during tree walking; disabled Git hooks via `-c core.hooksPath=<devnull>` during `git clone`; blocked option-injection strings starting with `-` and directory traversal names (`..`).
+   - **Verification:** `test_is_secret_file_excludes_credentials_but_allows_env_example`, `test_validate_branch_name_and_clone_source_guards`, `test_repository_importer_enforces_allowlist_and_sanitizes_names`.
+
+### Verification Results (Verified)
+
+- **Lint (`ruff check src tests`):** Passed (`All checks passed!`).
+- **Format (`ruff format --check src tests`):** Passed (`42 files already formatted`).
+- **Type Checking (`mypy` strict mode):** Passed (`Success: no issues found in 42 source files`).
+- **Unit & Integration Tests (`pytest`):** Passed (**66 passed, 0 failed** in `4.25s`). Note: the 2 tests exercising real `git clone` require running outside the restricted Windows AppContainer sandbox because Git for Windows spawns MSYS `sh.exe` for `git-upload-pack`.
+- **Live Self-Analysis (`personal-ai analyze . --impact personal_ai.models.router --symbol Orchestrator`):** Verified exit `0`; analyzed 53 files, 42 Python modules, 283 symbols (56 classes, 116 functions, 111 methods), 0 parse errors, 0 import cycles, accurately reporting 10 impacted modules for `personal_ai.models.router`.
+
+### Known Limitations & Deferred Work
+
+- Only Python AST parsing is implemented in A2; Tree-sitter adapters for C/C++ and MATLAB can plug into `SourceParser` in future milestones.
+- Remote GitHub HTTPS cloning was validated structurally (URL validation and local Git clone end-to-end); live external GitHub network cloning was intentionally not run without explicit approval.
+- Analysis results are returned in memory; persistence into SQLite (`repository_files`, `code_symbols`, `code_relations`) is scheduled for Milestone A6.
+
+### Next Steps
+
+- **Track A / A3 (Coding Agent)** and **Track B / B0 (Neural Network Math & Tensor Foundation)** can now proceed in parallel.

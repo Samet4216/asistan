@@ -37,3 +37,15 @@ class ModelTimeoutError(ModelProviderError):
 
 class ModelRoutingError(ModelProviderError):
     """Raised when the model router cannot select a usable provider."""
+
+
+class RepositoryError(PersonalAIError):
+    """Base exception for repository import, parsing, and analysis errors."""
+
+
+class RepositoryImportError(RepositoryError):
+    """Raised when a local or remote repository cannot be imported safely."""
+
+
+class GitOperationError(RepositoryError):
+    """Raised when a Git command fails or violates safety rules."""
