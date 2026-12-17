@@ -1,0 +1,53 @@
+default_model: local_coding
+
+routing:
+  general: local_coding
+  coding: local_coding
+  repository_analysis: local_coding
+  debugging: local_coding
+  mathematical_reasoning: local_reasoning
+
+fallback_order:
+  - local_coding
+  - local_reasoning
+
+models:
+  local_coding:
+    provider_type: ollama
+    enabled: true
+    model_name: qwen2.5:7b-instruct-q4_K_M
+    base_url: http://127.0.0.1:11434
+    context_length: 2048
+    timeout_seconds: 120.0
+    temperature: 0.2
+    capabilities:
+      - coding
+      - repository_analysis
+      - debugging
+      - general
+
+  local_reasoning:
+    provider_type: ollama
+    enabled: true
+    model_name: deepseek-r1:7b
+    base_url: http://127.0.0.1:11434
+    context_length: 2048
+    timeout_seconds: 180.0
+    temperature: 0.2
+    capabilities:
+      - mathematical_reasoning
+      - reasoning
+
+  external_default:
+    provider_type: openai_compatible
+    enabled: false
+    model_name: gpt-4o-mini
+    base_url: https://api.openai.com/v1
+    api_key_env: OPENAI_API_KEY
+    context_length: 8192
+    timeout_seconds: 60.0
+    temperature: 0.2
+    capabilities:
+      - coding
+      - mathematical_reasoning
+      - general

@@ -89,3 +89,62 @@ All quality gates and smoke checks were executed inside `.venv` (`Python 3.11.9`
 
 - **Track A / A1 (Core & Model Provider Interface):** Core Orchestrator, Task Manager, abstract `ModelProvider` interface, first provider integration, and task-capable CLI.
 - **Track B / B0 (Parallel, optional):** Tensor fundamentals and numerical gradient checking.
+
+
+---
+
+## 2026-12-17 — Milestone A1: Core & Model Provider Interface
+
+### Scope
+
+Implemented Milestone **A1** on temporary branch `feat/a1-core-model-interface`:
+- Core `TaskManager` with all 10 lifecycle states (`PENDING` through `COMPLETED`/`FAILED`/`CANCELLED`/`AWAITING_APPROVAL`), strict transition enforcement, chronological `TaskEvent` audit log, and `AgentRunRecord` telemetry.
+- Typed in-process `EventBus` supporting exact and wildcard (`"*"`) subscribers with error isolation.
+- Model-independent `ModelProvider` interface (`generate`, `get_model_info`, `is_available`) with two HTTP backends:
+  - `OllamaProvider` (local Ollama `/api/chat` and `/api/tags`, `num_ctx: 2048` default for 6 GB VRAM).
+  - `OpenAICompatibleProvider` (external `/chat/completions`, dynamic env-var API key lookup, never exposed in YAML, `repr`, or logs).
+- Declarative `config/models.yaml` and `ModelRouter` supporting task-type routing, explicit alias overrides, and availability-checked fallback chains.
+- Core `Orchestrator` coordinating task classification, model routing, execution, prompt versioning (`a1-v1`), error capture, and run telemetry without writing code directly.
+- Extended CLI with `personal-ai models [--check] [--json]` and `personal-ai run "<prompt>" [--task-type] [--model] [--max-tokens] [--temperature] [--check-availability] [--json]`.
+- Added `docs/architecture.md` documenting only implemented M0 + A1 subsystems.
+
+### Engineering Decisions
+
+1. **HTTP Transport via `httpx`**
+   - **Problem:** Local Ollama and external OpenAI-compatible backends need reliable connect/read timeouts, typed status/JSON error mapping, and offline deterministic testing.
+   - **Selected approach:** Added `httpx>=0.27,<1.0` (`httpx==0.29.0` installed).
+   - **Alternatives considered:** Standard library `urllib.request` or `requests`.
+   - **Trade-offs:** Small dependency footprint, clean `httpx.MockTransport` injection for offline unit/integration tests, and forward compatibility with FastAPI testing later.
+   - **Verification:** `tests/unit/test_model_providers.py` and `tests/integration/test_a1_end_to_end.py`.
+
+2. **Breaking `logging` <-> `config` Circular Import**
+   - **Problem:** Importing `get_logger` from `core/event_bus.py` triggered an import cycle through `personal_ai.config -> core.exceptions -> core.__init__ -> core.event_bus -> logging -> config`.
+   - **Selected approach:** Moved `LoggingConfig` import inside `if TYPE_CHECKING:` in `src/personal_ai/logging.py`.
+   - **Trade-offs:** Eliminates runtime dependency from `logging` to `config` cleanly while keeping `mypy --strict` intact.
+   - **Verification:** Full test suite + `mypy --strict`.
+
+3. **Secret Redaction Refinement (Caught During Live Verification)**
+   - **Problem:** Inspecting live Ollama JSON logs revealed that `"token"` substring matching in `SecretRedactionFilter` mistakenly redacted LLM metric fields `input_tokens` and `output_tokens`.
+   - **Selected approach:** Distinguished singular auth token keys (`token`, `*_token`) from non-secret numeric LLM telemetry keys (`input_tokens`, `output_tokens`, `total_tokens`, `max_tokens`, etc.).
+   - **Verification:** Added regression test `test_secret_redaction_preserves_llm_token_count_metrics` and re-verified live CLI JSON logs (`input_tokens: 73, output_tokens: 49`).
+
+### Verification Results (Verified)
+
+- **Lint (`ruff check src tests`):** Passed (`All checks passed!`).
+- **Format (`ruff format --check src tests`):** Passed (`29 files already formatted`).
+- **Type Checking (`mypy` strict mode):** Passed (`Success: no issues found in 29 source files`).
+- **Unit & Integration Tests (`pytest`):** Passed (`51 passed in 0.61s`, 0 failed).
+- **Live Ollama Verification (`personal-ai models --check`):** Both `local_coding` (`qwen2.5:7b-instruct-q4_K_M`) and `local_reasoning` (`deepseek-r1:7b`) verified `available=yes`.
+- **Live CLI Execution (`personal-ai run ... --max-tokens 64 --check-availability`):** Exit code `0`, routed `coding -> local_coding` (`ollama/qwen2.5:7b-instruct-q4_K_M`), completed in `2254ms` (warm) with `input_tokens=73, output_tokens=49`, valid typed Python response.
+
+### Known Limitations & Deferred Work
+
+- `TaskManager` currently stores tasks and runs in memory only; persistent SQLite storage will be introduced in Milestone A6.
+- `OpenAICompatibleProvider` was verified offline via `httpx.MockTransport` (live external API call intentionally untested to avoid external data transfer/charges without approval).
+- Streaming token output is deferred until interactive chat/UI milestones; A1 uses reliable non-streaming request/response with exact token and latency telemetry.
+- Branch `feat/a1-core-model-interface` is not merged into `main` pending user approval.
+
+### Next Milestone
+
+- **Track A / A2 (Repository Analyzer):** Local and GitHub repository import, file tree, Python AST parser, symbol index, import/dependency graph, and README inspection.
+- **Track B / B0 (Parallel, optional):** Tensor operations, shape assertions, and numerical gradient checking.

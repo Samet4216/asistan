@@ -123,6 +123,7 @@ class AppSettings(BaseSettings):
     )
 
     config_file: Path | None = None
+    models_config_file: Path | None = None
     app: AppMetadataConfig = Field(default_factory=AppMetadataConfig)
     paths: PathsConfig = Field(default_factory=PathsConfig)
     logging: LoggingConfig = Field(default_factory=LoggingConfig)

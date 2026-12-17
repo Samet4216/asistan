@@ -2,13 +2,15 @@
 
 Local autonomous software engineering assistant and from-scratch neural network research platform.
 
-> **Current Milestone:** `M0 — Project Infrastructure`  
-> Only the foundational project structure, configuration management, structured logging, minimal CLI entry point, static quality tooling, and initial unit tests are implemented at this stage. Coding Agent, database, memory, and Transformer modules will be added incrementally in subsequent milestones.
+> **Current Milestone:** `A1 — Core & Model Provider Interface` (building on `M0 — Project Infrastructure`)  
+> Implemented: project infrastructure, layered configuration, structured logging with secret redaction, TaskManager state machine, EventBus, Core Orchestrator, abstract `ModelProvider` interface, local Ollama and external OpenAI-compatible HTTP providers, YAML-driven `ModelRouter`, and CLI commands (`version`, `check-config`, `info`, `models`, `run`).  
+> Not yet implemented: Repository Analyzer (A2), Coding Agent (A3), Sandbox (A4), SQLite persistence & Memory System (A6), and From-Scratch Transformer (Track B).
 
 ## Requirements
 
 - Python `3.11+`
 - Git
+- Optional for local inference: [Ollama](https://ollama.com/) with installed models configured in `config/models.yaml`
 
 ## Setup
 
@@ -21,17 +23,15 @@ python -m pip install --upgrade pip
 python -m pip install -e ".[dev]"
 ```
 
-Optionally copy `.env.example` to `.env` to apply local environment overrides:
+Optionally copy `.env.example` to `.env` for local overrides:
 
 ```powershell
 Copy-Item .env.example .env
 ```
 
-Never commit `.env` or private credentials to version control.
+Never commit `.env`, API keys, or private credentials to version control.
 
 ## CLI Usage
-
-The minimal terminal entry point can be invoked either as an installed script or as a Python module:
 
 ```powershell
 # Show available commands
@@ -40,29 +40,46 @@ personal-ai --help
 # Show installed version
 personal-ai version
 
-# Validate configuration (defaults to config/app.yaml)
+# Validate app configuration (defaults to config/app.yaml)
 personal-ai check-config
 
 # Display application status and resolved settings
 personal-ai info
 personal-ai info --json
 
+# List enabled models, task routing rules, and probe local availability
+personal-ai models
+personal-ai models --check
+personal-ai models --json
+
+# Submit a task through the Orchestrator and ModelRouter
+personal-ai run "Explain gradient clipping in Adam."
+personal-ai run "Write a typed Python binary search function." --task-type coding --max-tokens 256
+personal-ai run "Compute d/dx(x^3 + 2x)." --model local_reasoning --json
+
 # Module invocation
-python -m personal_ai info
+python -m personal_ai models
 ```
 
 ## Configuration
 
-Configuration is loaded in the following precedence order (highest to lowest):
+### Application Configuration (`config/app.yaml`)
 
-1. Environment variables prefixed with `PERSONAL_AI_` (using `__` as nested delimiter, e.g. `PERSONAL_AI_LOGGING__LEVEL=DEBUG`).
+Loaded in strict precedence order (highest to lowest):
+
+1. Environment variables prefixed with `PERSONAL_AI_` (`__` nested delimiter, e.g., `PERSONAL_AI_LOGGING__LEVEL=DEBUG`).
 2. Local `.env` file (if present).
 3. YAML file at `config/app.yaml` (or custom path via `--config` / `PERSONAL_AI_CONFIG_FILE`).
-4. Built-in defaults defined in `src/personal_ai/config.py`.
+4. Built-in defaults in `src/personal_ai/config.py`.
+
+### Model Routing Configuration (`config/models.yaml`)
+
+Model providers, context limits, timeouts, task-type routing, and fallback order are kept strictly separate from application logic in `config/models.yaml` (overridable via `--models-config` or `PERSONAL_AI_MODELS_CONFIG_FILE`).
+
+- Local Ollama profiles default to `context_length: 2048` to stay safely within a 6 GB VRAM budget.
+- External OpenAI-compatible profiles are disabled by default and read API keys exclusively from the configured environment variable (`api_key_env`).
 
 ## Development Checks
-
-Run linting, formatting checks, static type checking, and unit tests:
 
 ```powershell
 ruff check src tests
@@ -71,7 +88,7 @@ mypy
 pytest
 ```
 
-## Current Project Structure (M0)
+## Current Project Structure (M0 + A1)
 
 ```text
 .
@@ -83,8 +100,10 @@ pytest
 ├── .env.example
 ├── .gitignore
 ├── config/
-│   └── app.yaml
+│   ├── app.yaml
+│   └── models.yaml
 ├── docs/
+│   ├── architecture.md
 │   └── development_log.md
 ├── src/
 │   └── personal_ai/
@@ -94,16 +113,33 @@ pytest
 │       ├── logging.py
 │       ├── core/
 │       │   ├── __init__.py
-│       │   └── exceptions.py
-│       └── interface/
+│       │   ├── event_bus.py
+│       │   ├── exceptions.py
+│       │   ├── orchestrator.py
+│       │   └── task_manager.py
+│       ├── interface/
+│       │   ├── __init__.py
+│       │   └── cli.py
+│       └── models/
 │           ├── __init__.py
-│           └── cli.py
+│           ├── external_provider.py
+│           ├── local_provider.py
+│           ├── provider.py
+│           └── router.py
 └── tests/
     ├── __init__.py
     ├── conftest.py
+    ├── integration/
+    │   ├── __init__.py
+    │   └── test_a1_end_to_end.py
     └── unit/
         ├── __init__.py
         ├── test_cli.py
         ├── test_config.py
-        └── test_logging.py
+        ├── test_event_bus.py
+        ├── test_logging.py
+        ├── test_model_providers.py
+        ├── test_model_router.py
+        ├── test_orchestrator.py
+        └── test_task_manager.py
 ```

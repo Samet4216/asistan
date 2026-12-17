@@ -88,6 +88,31 @@ def test_secret_redaction_in_message_and_context() -> None:
     assert payload["context"]["nested"]["safe_field"] == "visible"
 
 
+def test_secret_redaction_preserves_llm_token_count_metrics() -> None:
+    """Verify non-secret LLM token count telemetry is not mistakenly redacted."""
+    buffer = io.StringIO()
+    configure_logging(LoggingConfig(level="INFO", format="json"), stream=buffer)
+
+    logger = get_logger("tests.metrics")
+    logger.info(
+        "Run metrics recorded",
+        extra={
+            "context": {
+                "input_tokens": 73,
+                "output_tokens": 49,
+                "max_tokens": 256,
+                "auth_token": "should-be-hidden",
+            }
+        },
+    )
+
+    payload = json.loads(buffer.getvalue().strip())
+    assert payload["context"]["input_tokens"] == 73
+    assert payload["context"]["output_tokens"] == 49
+    assert payload["context"]["max_tokens"] == 256
+    assert payload["context"]["auth_token"] == REDACTED_VALUE
+
+
 def test_file_logging_writes_to_disk(tmp_path: Path) -> None:
     """Verify optional file handler writes structured entries to the target directory."""
     buffer = io.StringIO()

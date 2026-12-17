@@ -8,9 +8,10 @@ import re
 import sys
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any, TextIO
+from typing import TYPE_CHECKING, Any, TextIO
 
-from personal_ai.config import LoggingConfig
+if TYPE_CHECKING:
+    from personal_ai.config import LoggingConfig
 
 APP_LOGGER_NAME = "personal_ai"
 REDACTED_VALUE = "[REDACTED]"
@@ -21,9 +22,21 @@ _SENSITIVE_KEY_FRAGMENTS = (
     "password",
     "passwd",
     "secret",
-    "token",
     "authorization",
     "credential",
+)
+
+_NON_SECRET_METRIC_KEYS = frozenset(
+    {
+        "input_tokens",
+        "output_tokens",
+        "total_tokens",
+        "prompt_tokens",
+        "completion_tokens",
+        "max_tokens",
+        "token_count",
+        "tokens_per_sec",
+    }
 )
 
 _SECRET_PATTERNS: tuple[tuple[re.Pattern[str], str], ...] = (
@@ -78,6 +91,10 @@ def redact_text(value: str) -> str:
 
 def _is_sensitive_key(key: str) -> bool:
     normalized = key.lower().replace("-", "_")
+    if normalized in _NON_SECRET_METRIC_KEYS:
+        return False
+    if normalized == "token" or normalized.endswith("_token"):
+        return True
     return any(fragment in normalized for fragment in _SENSITIVE_KEY_FRAGMENTS)
 
 
