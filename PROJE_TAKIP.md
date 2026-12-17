@@ -1,5 +1,5 @@
 # Local Deep Learning Lab Assistant — Proje Takip ve Yol Haritası (v2)
-
+ 
 > **Mimarisi:** Saf Python modülleri (No heavy blackbox frameworks)  
 > **Donanım:** Asus TUF A15 | RTX 4050 (6 GB VRAM) | 16 GB RAM | Python 3.11  
 > **Dil Kuralı:** %100 İngilizce (Teknik/Akademik), İstek üzerine `/tr`  
