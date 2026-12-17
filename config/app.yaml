@@ -1,0 +1,15 @@
+app:
+  name: personal-engineering-ai
+  version: 0.1.0
+  environment: development
+
+paths:
+  workspace_dir: workspace
+  data_dir: data
+  logs_dir: logs
+
+logging:
+  level: INFO
+  format: json
+  file_enabled: false
+  file_name: personal_ai.log

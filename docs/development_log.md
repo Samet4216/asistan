@@ -1,0 +1,91 @@
+# Development Log
+
+This document tracks architectural decisions, milestone progress, verification results, and known limitations for **Personal Engineering AI**.
+
+---
+
+## 2026-12-17 — Milestone M0: Project Infrastructure
+
+### Context & Workspace Inspection
+
+- Legacy repository files and `.venv` had been cleared by the user before starting the new system.
+- Only `AGENTS.md`, `TECHNICAL_SPECIFICATION.md`, `M0_INITIAL_TASK.md`, and the previous `.git/` directory remained in the workspace root.
+- With explicit user approval, the legacy `.git/` directory was removed and a fresh Git repository was initialized on `main`.
+- Verified host toolchain: Windows, `Python 3.11.9`, `git 2.56.0`, `uv` available.
+
+### Engineering Decisions
+
+1. **Minimal M0 Dependency Footprint**
+   - **Problem:** Establish configuration management, structured logging, CLI entry point, linting, type checking, and testing without pulling premature heavy dependencies (PyTorch, SQLite ORMs, FastAPI, Watchdog).
+   - **Selected approach:** Runtime dependencies limited to `pydantic`, `pydantic-settings`, `pyyaml`, and `typer`. Dev dependencies limited to `pytest`, `ruff`, `mypy`, and `types-PyYAML`.
+   - **Alternatives considered:** Installing the full specification stack up front or using `argparse` + custom config parsing.
+   - **Trade-offs:** Keeping dependencies minimal speeds up installation and testing, and matches Section 10 of `TECHNICAL_SPECIFICATION.md` ("dependencies added per milestone as needed").
+   - **Verification:** Editable install in `.venv` + `pytest`, `ruff`, and `mypy`.
+
+2. **Structured Logging via Python `logging` + Secret Redaction**
+   - **Problem:** Provide structured JSON and human-readable console logs while enforcing secret redaction from day one (`AGENTS.md` Section 9).
+   - **Selected approach:** Built `JsonLogFormatter`, `ConsoleLogFormatter`, and `SecretRedactionFilter` on top of Python's standard `logging` module, writing logs to `stderr` so CLI `stdout` (such as `--json`) remains uncorrupted.
+   - **Alternatives considered:** Adding `structlog` immediately.
+   - **Trade-offs:** Zero additional runtime dependency, transparent behavior under `mypy --strict`, and native compatibility with third-party libraries. Can adopt `structlog` later if advanced processor pipelines are needed.
+   - **Verification:** Unit tests in `tests/unit/test_logging.py` verifying JSON schema, console format, idempotent reconfiguration, file output, and secret redaction across messages, structured context, and tracebacks.
+
+3. **Layered Configuration with Strict Schema Validation**
+   - **Problem:** Support defaults, `config/app.yaml`, optional `.env`, and `PERSONAL_AI_*` environment overrides without silently accepting typos.
+   - **Selected approach:** `AppSettings(BaseSettings)` with `extra="forbid"`, `env_prefix="PERSONAL_AI_"`, `env_nested_delimiter="__"`, and a context-variable-backed YAML settings source placed below `init`, `env`, and `.env` sources.
+   - **Alternatives considered:** Manual dict merging or `extra="ignore"`.
+   - **Trade-offs:** Strict `extra="forbid"` catches configuration typos early; `config_file` is explicitly modeled so `PERSONAL_AI_CONFIG_FILE` works cleanly in both environment variables and `.env`.
+   - **Verification:** Unit tests in `tests/unit/test_config.py` covering YAML loading, fallback defaults, nested partial overrides, precedence (`env > .env > YAML > defaults`), and invalid input rejection.
+
+4. **Static Type Checking with `mypy --strict`**
+   - **Problem:** Enforce type safety across both `src/personal_ai` and `tests` on Windows without introducing a Node.js toolchain dependency.
+   - **Selected approach:** Configured `mypy` in `strict = true` mode with `types-PyYAML`.
+   - **Alternatives considered:** `pyright`.
+   - **Trade-offs:** Pure Python installation inside `.venv`; easy CI portability.
+
+### Verification Results (Verified)
+
+All quality gates and smoke checks were executed inside `.venv` (`Python 3.11.9`) after the final code edit:
+
+- **Lint (`ruff check src tests`):** Passed (`All checks passed!`, Ruff `0.17.8`).
+- **Format (`ruff format --check src tests`):** Passed (`14 files already formatted`).
+- **Type Checking (`mypy` strict mode):** Passed (`Success: no issues found in 14 source files`, Mypy `2.5.0`).
+- **Unit Tests (`pytest`):** Passed (`21 passed in 0.36s`, Pytest `9.2.0`) covering:
+  - `tests/unit/test_config.py` (10 tests): YAML loading, default fallback, nested env overrides preserving siblings, precedence (`env > .env > YAML > defaults`), and validation errors.
+  - `tests/unit/test_logging.py` (6 tests): JSON and console formatters, structured context, secret redaction in messages/context/tracebacks, file handler persistence, and idempotent reconfiguration.
+  - `tests/unit/test_cli.py` (5 tests): `version`, `check-config` (valid & missing), `info`, and `info --json`.
+- **CLI Smoke Checks:** Verified exit code `0` for `personal-ai version`, `personal-ai check-config`, `personal-ai info`, and `python -m personal_ai info --json`.
+
+### Created Files
+
+- `pyproject.toml`
+- `config/app.yaml`
+- `.env.example`
+- `.gitignore`
+- `README.md`
+- `docs/development_log.md`
+- `src/personal_ai/__init__.py`
+- `src/personal_ai/__main__.py`
+- `src/personal_ai/config.py`
+- `src/personal_ai/logging.py`
+- `src/personal_ai/core/__init__.py`
+- `src/personal_ai/core/exceptions.py`
+- `src/personal_ai/interface/__init__.py`
+- `src/personal_ai/interface/cli.py`
+- `tests/__init__.py`
+- `tests/conftest.py`
+- `tests/unit/__init__.py`
+- `tests/unit/test_cli.py`
+- `tests/unit/test_config.py`
+- `tests/unit/test_logging.py`
+
+### Known Limitations & Deferred Work
+
+- By M0 scope, the Orchestrator, Task Manager, ModelProvider interface, Repository Analyzer, Coding Agent, Sandbox, SQLite database, Memory System, and From-Scratch Transformer are intentionally not implemented yet.
+- `docs/architecture.md`, `docs/database.md`, and `docs/security.md` are deferred until their corresponding modules exist (avoiding documentation of unimplemented features).
+- Secret redaction uses regex and sensitive key-name matching; additional custom patterns should be added as provider integrations are introduced in Milestone A1.
+- Changes are currently uncommitted in the freshly initialized Git repository (`main` branch has no commits yet, awaiting explicit approval per `AGENTS.md` Section 4).
+
+### Next Milestone
+
+- **Track A / A1 (Core & Model Provider Interface):** Core Orchestrator, Task Manager, abstract `ModelProvider` interface, first provider integration, and task-capable CLI.
+- **Track B / B0 (Parallel, optional):** Tensor fundamentals and numerical gradient checking.
