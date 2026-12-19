@@ -196,3 +196,35 @@ Merged Milestone A1 into `main` (`9bd3645`) and implemented Milestone **A2** on 
 ### Next Steps
 
 - **Track A / A3 (Coding Agent)** and **Track B / B0 (Neural Network Math & Tensor Foundation)** can now proceed in parallel.
+
+
+---
+
+## 2026-12-19 — Milestone A3: Coding Agent
+
+### Scope
+
+Implemented Milestone **A3** on branch `feat/a3-coding-agent`:
+- `WorkspaceFileTool` (`src/personal_ai/agents/file_tools.py`): workspace-confined UTF-8 file I/O blocking path traversal, absolute paths, `.git`/`.venv`, secret files, and oversized writes.
+- `Patch Engine` (`src/personal_ai/agents/patch.py`): `FILE / SEARCH / REPLACE` edit block parser, atomic in-memory validation before disk write, CRLF/LF preservation, and `rollback_patch`.
+- `ContextBuilder` (`src/personal_ai/agents/context_builder.py`): bounded AST/symbol-driven file selection with transitive `impact_modules` and `related_test_files`.
+- `TaskPlanner` (`src/personal_ai/agents/planner.py`): deterministic scoped plans and acceptance criteria.
+- `CodingAgent` (`src/personal_ai/agents/coding_agent.py`): model-independent coding workflow with isolated Git branch creation, Python `ast.parse` verification + automatic rollback on syntax errors, run telemetry recording, `--dry-run` planning mode, and unified diff capture.
+- CLI command `personal-ai code <repo_path> "<instruction>" [--file] [--branch] [--no-branch] [--dry-run] [--model] [--json]`.
+
+### Verification Results (Verified)
+
+- **Lint (`ruff check src tests`):** Passed (`All checks passed!`).
+- **Format (`ruff format --check src tests`):** Passed (`53 files already formatted`).
+- **Type Checking (`mypy` strict mode):** Passed (`Success: no issues found in 53 source files`).
+- **Unit & Integration Tests (`pytest`):** Passed (**79 passed, 0 failed** in `4.48s`).
+- **CLI Dry-Run Smoke Test (`personal-ai code . "Inspect TaskPlanner in planner.py" --dry-run`):** Exit `0` in `460ms`; analyzed 64 files / 340 symbols with 0 parse errors and selected `src/personal_ai/agents/planner.py`.
+
+### Known Limitations & Deferred Work
+
+- A3 verifies modified Python files with `ast.parse` only; isolated sandbox execution and automated pytest test-running/debugging loops are scheduled for **A4** and **A5**.
+- Live Ollama end-to-end patch generation was tested via `httpx.MockTransport` in `test_a3_coding_agent.py`; real local model patch quality will be benchmarked alongside A4's test runner.
+
+### Next Steps
+
+- **Track A / A4 (Sandbox & Test Engine)** or **Track B / B0–B1 (From-Scratch Neural Network: Tensor/Gradcheck + BPE Tokenizer)** for our custom conductor/router model track.

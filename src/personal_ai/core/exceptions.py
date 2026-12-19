@@ -49,3 +49,11 @@ class RepositoryImportError(RepositoryError):
 
 class GitOperationError(RepositoryError):
     """Raised when a Git command fails or violates safety rules."""
+
+
+class FileAccessError(PersonalAIError):
+    """Raised when a workspace file operation violates access policy or fails."""
+
+
+class PatchApplyError(PersonalAIError):
+    """Raised when model-generated edits cannot be applied deterministically."""

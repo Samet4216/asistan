@@ -1,8 +1,8 @@
 # Architecture Overview
 
-This document describes the **currently implemented** architecture of Personal Engineering AI (Milestones **M0**, **A1**, and **A2**). Future components listed in `TECHNICAL_SPECIFICATION.md` are intentionally omitted until implemented and verified.
+This document describes the **currently implemented** architecture of Personal Engineering AI (Milestones **M0**, **A1**, **A2**, and **A3**). Future components listed in `TECHNICAL_SPECIFICATION.md` are intentionally omitted until implemented and verified.
 
-## High-Level Component Flow (M0 + A1 + A2)
+## High-Level Component Flow (M0 + A1 + A2 + A3)
 
 ```text
 CLI (`personal_ai.interface.cli`)
@@ -17,12 +17,18 @@ Configuration & Structured Logging (`config.py`, `logging.py`)
   │            ├── OllamaProvider (`models/local_provider.py`)
   │            └── OpenAICompatibleProvider (`models/external_provider.py`)
   │
-  └──► Repository Analyzer (`repository/analyzer.py`)
-         ├── RepositoryImporter (`repository/importer.py`)      ──► Local allowlist + safe remote clone
-         ├── PythonASTParser (`repository/ast_parser.py`)       ──► Pluggable SourceParser (Python AST)
-         ├── SymbolIndex (`repository/symbol_index.py`)         ──► Class/function/method index
-         ├── DependencyGraph (`repository/dependency_graph.py`) ──► Imports, impact area, cycle detection
-         └── GitManager (`repository/git_manager.py`)           ──► Shell-free Git metadata & branching
+  ├──► Repository Analyzer (`repository/analyzer.py`)
+  │      ├── RepositoryImporter (`repository/importer.py`)      ──► Local allowlist + safe remote clone
+  │      ├── PythonASTParser (`repository/ast_parser.py`)       ──► Pluggable SourceParser (Python AST)
+  │      ├── SymbolIndex (`repository/symbol_index.py`)         ──► Class/function/method index
+  │      ├── DependencyGraph (`repository/dependency_graph.py`) ──► Imports, impact area, cycle detection
+  │      └── GitManager (`repository/git_manager.py`)           ──► Shell-free Git metadata & branching
+  │
+  └──► Coding Agent (`agents/coding_agent.py`)
+         ├── ContextBuilder (`agents/context_builder.py`) ──► Bounded AST/symbol file selection
+         ├── TaskPlanner (`agents/planner.py`)            ──► Scoped implementation plans
+         ├── WorkspaceFileTool (`agents/file_tools.py`)   ──► Traversal & secret-safe file I/O
+         └── Patch Engine (`agents/patch.py`)             ──► Transactional SEARCH/REPLACE + rollback
 ```
 
 ## Layers & Responsibilities
@@ -68,7 +74,15 @@ Configuration & Structured Logging (`config.py`, `logging.py`)
 - **`RepositoryImporter` (`importer.py`):** Registers local repositories (with optional allowlist enforcement) or clones remote URLs into `workspace/imported_repositories/` with path-traversal protection.
 - **`RepositoryAnalyzer` (`analyzer.py`):** Builds a filtered file tree (skipping `.git`, `.venv`, caches, and secret/credential files like `.env`, `*.pem`, `*.key`), parses `pyproject.toml`/`requirements.txt`, locates tests and entry points, and returns a serializable `RepositoryAnalysisReport`.
 
-### 5. CLI Entry Point (`src/personal_ai/interface/cli.py`)
+### 5. Coding Agent (`src/personal_ai/agents/`)
+
+- **`WorkspaceFileTool` (`file_tools.py`):** Confines all reads, writes, and rollbacks inside a single repository root, blocking path traversal (`..`), absolute paths, `.git`/`.venv`, secret files (`.env`, `*.pem`, `*.key`, `credentials.json`), and oversized files while preserving exact line endings.
+- **`Patch Engine` (`patch.py`):** Parses `FILE / SEARCH / REPLACE` edit blocks, validates every match in memory before writing (atomic — zero partial writes on ambiguity or missing match), preserves CRLF/LF endings, and supports full `rollback_patch`.
+- **`ContextBuilder` (`context_builder.py`):** Ranks relevant files using explicit targets, filename mentions, and `SymbolIndex` matches within a strict character budget (`max_context_chars`) and computes transitive `impact_modules` and `related_test_files`.
+- **`TaskPlanner` (`planner.py`):** Produces minimal, scoped `TaskPlan` steps and acceptance criteria before any edit occurs.
+- **`CodingAgent` (`coding_agent.py`):** Model-independent agent coordinating analysis, planning, isolated Git branch creation, `ModelProvider` patch generation, Python `ast.parse` syntax verification with automatic rollback on syntax errors, and unified diff reporting.
+
+### 6. CLI Entry Point (`src/personal_ai/interface/cli.py`)
 
 Exposes Typer commands:
 - `personal-ai version`
@@ -78,3 +92,4 @@ Exposes Typer commands:
 - `personal-ai run "<prompt>" [--task-type] [--model] [--max-tokens] [--temperature] [--check-availability] [--json]`
 - `personal-ai analyze <path> [--symbol NAME] [--impact MODULE] [--json]`
 - `personal-ai import-repo <source> [--name NAME] [--json]`
+- `personal-ai code <repo_path> "<instruction>" [--file PATH] [--branch NAME] [--no-branch] [--dry-run] [--model ALIAS] [--json]`

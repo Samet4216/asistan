@@ -2,9 +2,9 @@
 
 Local autonomous software engineering assistant and from-scratch neural network research platform.
 
-> **Current Milestone:** `A2 — Repository Analyzer` (building on `M0` and `A1`)  
-> Implemented: project infrastructure, layered configuration, structured logging with secret redaction, TaskManager state machine, EventBus, Core Orchestrator, abstract `ModelProvider` interface, local Ollama and external OpenAI-compatible HTTP providers, YAML-driven `ModelRouter`, Python AST Repository Analyzer (symbol index, dependency graph, impact analysis, cycle detection, safe Git/repository import), and CLI commands (`version`, `check-config`, `info`, `models`, `run`, `analyze`, `import-repo`).  
-> Not yet implemented: Coding Agent (A3), Sandbox & Test Engine (A4), Debugging Agent (A5), SQLite persistence & Memory System (A6), and From-Scratch Transformer (Track B).
+> **Current Milestone:** `A3 — Coding Agent` (building on `M0`, `A1`, and `A2`)  
+> Implemented: project infrastructure, layered configuration, structured logging with secret redaction, TaskManager state machine, EventBus, Core Orchestrator, abstract `ModelProvider` interface, local Ollama and external OpenAI-compatible HTTP providers, YAML-driven `ModelRouter`, Python AST Repository Analyzer, model-independent Coding Agent (ContextBuilder, TaskPlanner, WorkspaceFileTool, atomic SEARCH/REPLACE patcher with syntax verification and auto-rollback, isolated Git branching), and CLI commands (`version`, `check-config`, `info`, `models`, `run`, `analyze`, `import-repo`, `code`).  
+> Not yet implemented: Sandbox & Test Engine (A4), Debugging Agent (A5), SQLite persistence & Memory System (A6), Learning Pipeline (A8), and From-Scratch Neural Network (Track B).
 
 ## Requirements
 
@@ -64,6 +64,10 @@ personal-ai analyze . --json
 
 # Register a local repo or clone a GitHub repo into workspace/imported_repositories
 personal-ai import-repo . --name personal-ai-local
+
+# Plan or apply a syntax-verified code change on an isolated Git branch
+personal-ai code . "Inspect TaskPlanner in planner.py" --dry-run
+personal-ai code ./path/to/repo "Add gradient clipping to Adam" --branch agent/grad-clip
 
 # Module invocation
 python -m personal_ai models

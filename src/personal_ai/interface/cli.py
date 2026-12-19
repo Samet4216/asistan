@@ -9,6 +9,7 @@ from typing import Annotated
 
 import typer
 
+from personal_ai.agents.coding_agent import CodingAgent
 from personal_ai.config import AppSettings, load_settings
 from personal_ai.core.exceptions import (
     ConfigurationError,
@@ -56,6 +57,16 @@ def _build_orchestrator(
     """Build an Orchestrator instance from configuration."""
     router = _load_router_or_exit(models_config_path)
     return Orchestrator(model_router=router, check_availability=check_availability)
+
+
+def _build_coding_agent(
+    models_config_path: Path | None,
+    *,
+    check_availability: bool = False,
+) -> CodingAgent:
+    """Build a CodingAgent instance from model configuration."""
+    router = _load_router_or_exit(models_config_path)
+    return CodingAgent(model_router=router, check_availability=check_availability)
 
 
 @app.command("version")
@@ -423,6 +434,100 @@ def import_repo_command(
         return
 
     typer.echo(f"Imported ({imported.source_type}): {imported.name} -> {imported.root_path}")
+
+
+@app.command("code")
+def code_command(
+    repo_path: Annotated[
+        Path,
+        typer.Argument(..., help="Path to a local repository directory to modify."),
+    ],
+    instruction: Annotated[
+        str,
+        typer.Argument(..., help="Coding instruction describing the desired change."),
+    ],
+    files: Annotated[
+        list[str] | None,
+        typer.Option("--file", "-f", help="Optional explicit relative file path(s) to target."),
+    ] = None,
+    branch: Annotated[
+        str | None,
+        typer.Option("--branch", "-b", help="Optional isolated Git branch name to create."),
+    ] = None,
+    no_branch: Annotated[
+        bool,
+        typer.Option("--no-branch", help="Edit in place without creating a new Git branch."),
+    ] = False,
+    dry_run: Annotated[
+        bool,
+        typer.Option("--dry-run", help="Inspect context and produce a plan without editing files."),
+    ] = False,
+    model: Annotated[
+        str | None,
+        typer.Option("--model", "-m", help="Explicit model alias from models.yaml."),
+    ] = None,
+    max_tokens: Annotated[
+        int | None,
+        typer.Option("--max-tokens", help="Maximum generated tokens."),
+    ] = None,
+    check_availability: Annotated[
+        bool,
+        typer.Option("--check-availability", help="Probe provider availability before running."),
+    ] = False,
+    config: Annotated[
+        Path | None,
+        typer.Option("--config", "-c", help="Optional path to app.yaml."),
+    ] = None,
+    models_config: Annotated[
+        Path | None,
+        typer.Option("--models-config", help="Optional path to models.yaml."),
+    ] = None,
+    as_json: Annotated[
+        bool,
+        typer.Option("--json", help="Emit complete CodingTaskResult as JSON."),
+    ] = False,
+) -> None:
+    """Plan and apply a syntax-verified code change on an isolated Git branch."""
+    settings = _load_or_exit(config)
+    configure_logging(settings.logging, logs_dir=settings.paths.logs_dir)
+    agent = _build_coding_agent(
+        models_config or settings.models_config_file,
+        check_availability=check_availability,
+    )
+
+    result = agent.execute(
+        repo_path=repo_path,
+        request=instruction,
+        target_files=files or (),
+        model_alias=model,
+        branch_name=branch,
+        create_branch=not no_branch,
+        dry_run=dry_run,
+        max_tokens=max_tokens,
+    )
+
+    if as_json:
+        typer.echo(json.dumps(result.model_dump(mode="json"), indent=2, ensure_ascii=False))
+        if result.status != TaskStatus.COMPLETED:
+            raise typer.Exit(code=1)
+        return
+
+    if result.status != TaskStatus.COMPLETED:
+        typer.echo(f"Coding task {result.task_id} failed: {result.error}", err=True)
+        raise typer.Exit(code=1)
+
+    typer.echo(f"Task         : {result.task_id} ({result.status.value}, {result.duration_ms}ms)")
+    if result.branch_name:
+        typer.echo(f"Branch       : {result.branch_name}")
+    if result.plan:
+        typer.echo(f"Target Files : {', '.join(result.plan.target_files) or '(none)'}")
+    if result.changed_files:
+        typer.echo(f"Changed Files: {', '.join(result.changed_files)}")
+    if result.explanation:
+        typer.echo(f"Summary      : {result.explanation}")
+    if result.diff:
+        typer.echo("\nDiff:")
+        typer.echo(result.diff)
 
 
 def main() -> None:
