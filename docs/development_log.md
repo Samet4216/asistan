@@ -488,3 +488,28 @@ Merged A5 into `v2-main` (`18a2ebe`), pushed to `origin/v2-main`, and implemente
 
 - **First Custom Conductor Training Run (RTX 4050):** Build a curated task-routing dataset, train & benchmark our first real `custom_conductor` checkpoint on RTX 4050, and record verified benchmark results in `MemoryStore`.
 - **A7 (Experience Collection & Learning Pipeline):** Collect verified task/debugging episodes into candidate training examples without auto-updating weights (`AGENTS.md` Section 8).
+
+
+---
+
+## 2026-12-19 — Milestone A7: Experience Collection & Benchmark-Gated Learning Pipeline
+
+### Scope
+
+Merged A6 into `v2-main` (`a1dea83`), pushed to `origin/v2-main`, and implemented Milestone **A7** on branch `feat/a7-learning-pipeline`:
+- `src/personal_ai/learning/models.py`: `ExperienceOutcome`, `ExampleQualityStatus`, `ExperienceRecord`, and `DatasetExportSummary`.
+- `src/personal_ai/learning/collector.py`: `ExperienceCollector` (WAL-mode SQLite + secret scanning) strictly enforcing `AGENTS.md` Section 8: only test-verified successes are marked `ACCEPTED` and exported via `export_training_jsonl`; failed/rolled-back attempts are preserved as `DIAGNOSTIC_ONLY` and unverified successes as `REJECTED`.
+- `src/personal_ai/learning/registry.py`: `ModelVersionRegistry` & `ModelVersionEntry` gating `promote()` by benchmark pass-rate and validation perplexity thresholds while preserving `previous_version_id` for atomic `rollback()`.
+- Updated `docs/architecture.md` and `docs/database.md`.
+- Added unit tests in `tests/unit/test_learning_pipeline.py`.
+
+### Verification Results (Verified)
+
+- **Lint (`ruff check src neural_network tests`):** Passed (`All checks passed!`).
+- **Format (`ruff format --check src neural_network tests`):** Passed (`105 files already formatted`).
+- **Type Checking (`mypy` strict mode):** Passed (`Success: no issues found in 105 source files`).
+- **Project `.venv` Test Suite (`pytest`):** Passed (**116 passed, 3 skipped, 0 warnings**).
+
+### Next Steps
+
+- **First Custom Conductor Training Run (RTX 4050):** Curate a Turkish + English engineering task-routing dataset, train our first real `custom_conductor` checkpoint on RTX 4050 (`bfloat16`), evaluate with `run_benchmark`, and register it in `ModelVersionRegistry`.

@@ -40,3 +40,28 @@ Stores all four long-term memory categories defined in `AGENTS.md` Section 7 (`i
 2. **Exact Deduplication:** Active records with matching `(category, project_id, title, content)` return the existing record instead of creating duplicates.
 3. **Contradiction Preservation:** Conflicting records sharing `(category, project_id, topic_key)` are both preserved, with the newer record pointing to the older via `contradicts_id`.
 4. **Verification Discipline:** Promoting `verification_status` requires an explicit non-empty `evidence_source`.
+
+---
+
+## Table: `experiences` (Milestone A7 — `data/experiences.sqlite3`)
+
+Stores agent task experiences for diagnostics and curated periodic training (`AGENTS.md` Section 8).
+
+| Column | Type | Nullable | Description |
+| :--- | :--- | :--- | :--- |
+| `experience_id` | `TEXT PRIMARY KEY` | No | Unique identifier (`exp_<12 hex chars>`) |
+| `task_type` | `TEXT` | No | Classified `TaskType` (`coding`, `debugging`, etc.) |
+| `prompt` | `TEXT` | No | User/task prompt (secret-scanned) |
+| `response` | `TEXT` | No | Model output (secret-scanned) |
+| `outcome` | `TEXT` | No | `succeeded`, `failed`, or `rolled_back` |
+| `verified_by_tests` | `INTEGER` | No | `1` if verified by tests, `0` otherwise |
+| `quality_status` | `TEXT` | No | `accepted`, `diagnostic_only`, or `rejected` |
+| `model_provider` | `TEXT` | No | Provider identifier |
+| `model_name` | `TEXT` | No | Model identifier |
+| `project_id` | `TEXT` | Yes | Optional project link |
+| `diagnostic_note` | `TEXT` | Yes | Failure/rollback diagnostics |
+| `created_at` | `TEXT` | No | ISO-8601 UTC timestamp |
+
+### Index
+
+- `idx_experiences_quality (quality_status, task_type, created_at)`

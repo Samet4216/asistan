@@ -1,6 +1,6 @@
 # Architecture Overview
 
-This document describes the **currently implemented** architecture of Personal Engineering AI (Milestones **M0**, **A1–A6**, and **B0–B6**). Future components listed in `TECHNICAL_SPECIFICATION.md` are intentionally omitted until implemented and verified.
+This document describes the **currently implemented** architecture of Personal Engineering AI (Milestones **M0**, **A1–A7**, and **B0–B6**). Future components listed in `TECHNICAL_SPECIFICATION.md` are intentionally omitted until implemented and verified.
 
 ## High-Level Component Flow (M0 + A1 + A2 + A3)
 
@@ -115,9 +115,11 @@ Configuration & Structured Logging (`config.py`, `logging.py`)
 - **`SandboxExecutor` & `SandboxPolicy` (`execution/sandbox.py`):** Shell-free (`shell=False`) subprocess executor enforcing an executable allowlist (`python`, `pytest`, `ruff`, `mypy`, `git`), blocking dangerous Git subcommands (`push`, `remote`, `config`, `clean`, `reset`, and `-c` overrides even after `-C <dir>`), confining `cwd` inside `workspace_root`, scrubbing secret environment variables, blocking outbound proxy network access by default, enforcing strict timeouts, and truncating oversized output.
 - **`TestRunner` (`testing/test_runner.py`):** Executes `pytest` and `py_compile` syntax checks inside `SandboxExecutor` and parses structured `TestRunReport` counts (`passed`, `failed`, `errors`, `skipped`) and `TestFailure` summaries.
 
-### 8. Persistent Memory System (`src/personal_ai/memory/` — A6)
+### 8. Persistent Memory & Learning Pipeline (`src/personal_ai/memory/`, `src/personal_ai/learning/` — A6–A7)
 
 - **`SQLiteMemoryStore` (`memory/store.py`):** WAL-mode SQLite persistence for all four memory categories (`identity`, `project`, `episodic`, `skill`) with mandatory provenance (`source`), UTC timestamps, `confidence`, and `verification_status` (`verified`, `observed`, `inferred`, `untested`). Enforces secret rejection (`MemorySecurityError`), exact deduplication, contradiction preservation (`contradicts_id`), non-destructive `mark_outdated`, and evidence-gated `promote_verification`. See `docs/database.md` for the exact table schema.
+- **`ExperienceCollector` (`learning/collector.py` — A7):** Records task outcomes in SQLite with secret scanning and strict quality gating (`ACCEPTED` only for test-verified successes; `DIAGNOSTIC_ONLY` for failed/rolled-back attempts; `REJECTED` for unverified outputs) and exports curated `ACCEPTED` examples to JSONL for periodic Track B training.
+- **`ModelVersionRegistry` (`learning/registry.py` — A7):** Tracks trained custom Transformer checkpoints, gates `promote()` by benchmark pass-rate and perplexity thresholds, and preserves `previous_version_id` for atomic `rollback()`.
 
 ### 9. CLI Entry Point (`src/personal_ai/interface/cli.py`)
 
