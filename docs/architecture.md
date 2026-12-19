@@ -1,6 +1,6 @@
 # Architecture Overview
 
-This document describes the **currently implemented** architecture of Personal Engineering AI (Milestones **M0**, **A1**, **A2**, and **A3**). Future components listed in `TECHNICAL_SPECIFICATION.md` are intentionally omitted until implemented and verified.
+This document describes the **currently implemented** architecture of Personal Engineering AI (Milestones **M0**, **A1**, **A2**, **A3**, and **B0–B3**). Future components listed in `TECHNICAL_SPECIFICATION.md` are intentionally omitted until implemented and verified.
 
 ## High-Level Component Flow (M0 + A1 + A2 + A3)
 
@@ -82,13 +82,21 @@ Configuration & Structured Logging (`config.py`, `logging.py`)
 - **`TaskPlanner` (`planner.py`):** Produces minimal, scoped `TaskPlan` steps and acceptance criteria before any edit occurs.
 - **`CodingAgent` (`coding_agent.py`):** Model-independent agent coordinating analysis, planning, isolated Git branch creation, `ModelProvider` patch generation, Python `ast.parse` syntax verification with automatic rollback on syntax errors, and unified diff reporting.
 
-### 6. From-Scratch Neural Network Track (`neural_network/` — Milestones B0 & B1)
+### 6. From-Scratch Neural Network Track (`neural_network/` — Milestones B0–B3)
 
 - **`math_ops.py` (B0):** Explicit tensor rank/shape/matmul validation (`ShapeError`), numerically stable `matmul`, `softmax`, `cross_entropy`, and `layer_norm` forward + analytical backward passes, and central-difference `numerical_gradient` / `check_gradients`.
 - **`tokenizer/` (B1):**
   - `vocabulary.py`: Bidirectional token-ID registry with fixed special tokens (`<pad>=0`, `<unk>=1`, `<bos>=2`, `<eos>=3`, `<sep>=4`) and JSON persistence.
   - `bpe.py`: From-scratch Byte-Level BPE trainer and merge engine operating on raw UTF-8 bytes (256 base byte tokens) for 100% lossless English, Turkish, and source code encoding/decoding.
   - `tokenizer.py`: High-level `BPETokenizer` facade supporting NFC normalization, BOS/EOS markers, batch truncation/padding, and save/load.
+- **`architecture/` (B2–B3):**
+  - `config.py`: `TransformerConfig` dataclass with validation, head-dimension checks, and exact parameter / VRAM estimators.
+  - `embedding.py`: `TokenEmbedding` (normal init `std=0.02`) and `RMSNorm` (FP32 variance accumulation for numerical stability).
+  - `positional_encoding.py`: `RotaryPositionalEmbedding` (RoPE) + `apply_rope`, and `SinusoidalPositionalEncoding`.
+  - `attention.py`: `MultiHeadCausalSelfAttention` with explicit upper-triangular causal mask buffer (`j > i` masked to `-inf`) and optional attention-weight return for verification.
+  - `feed_forward.py`: `SwiGLUFFN` (`W_down(SiLU(W_gate(x)) * W_up(x))`).
+  - `transformer_block.py`: Pre-LN `TransformerBlock` with residual connections.
+  - `decoder.py`: `DecoderOnlyTransformer` with GPT-2 residual initialization scaling, optional weight tying, shifted next-token cross-entropy loss, and autoregressive `generate()` (greedy / temperature / top-k / EOS stop).
 
 ### 7. CLI Entry Point (`src/personal_ai/interface/cli.py`)
 

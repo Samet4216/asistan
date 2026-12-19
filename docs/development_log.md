@@ -253,4 +253,54 @@ Started Track B (`neural_network/`) on branch `feat/b0-b1-math-and-tokenizer`:
 
 ### Next Steps
 
-- **B2 & B3 (Transformer Components + Decoder-Only Causal Transformer):** Install PyTorch CUDA (`torch+cu121`) into `.venv` and implement `embedding.py`, `positional_encoding.py`, `attention.py` (causal masking verified), `feed_forward.py`, `transformer_block.py`, and `decoder.py`.
+- **B2 & B3 (Transformer Components + Decoder-Only Causal Transformer):** Implement `embedding.py`, `positional_encoding.py`, `attention.py` (causal masking verified), `feed_forward.py`, `transformer_block.py`, and `decoder.py` and verify on RTX 4050 CUDA.
+
+
+---
+
+## 2026-12-19 — Milestones B2 & B3: From-Scratch Decoder-Only Causal Transformer
+
+### Scope
+
+Implemented Milestones **B2 & B3** on branch `feat/b2-b3-transformer-architecture`:
+- `neural_network/architecture/config.py`: `TransformerConfig` with dimension validation and exact parameter / VRAM budget estimation.
+- `neural_network/architecture/embedding.py`: `TokenEmbedding` and `RMSNorm`.
+- `neural_network/architecture/positional_encoding.py`: `RotaryPositionalEmbedding` (RoPE) + `apply_rope`, and `SinusoidalPositionalEncoding`.
+- `neural_network/architecture/attention.py`: `MultiHeadCausalSelfAttention` with explicit upper-triangular causal mask buffer (`j > i` -> `-inf`) and optional attention-weight inspection.
+- `neural_network/architecture/feed_forward.py`: `SwiGLUFFN`.
+- `neural_network/architecture/transformer_block.py`: Pre-LN `TransformerBlock`.
+- `neural_network/architecture/decoder.py`: `DecoderOnlyTransformer` with GPT-2 residual init scaling (`0.02 / sqrt(2 * num_layers)`), optional input/output weight tying, next-token cross-entropy loss, and autoregressive `generate()` (greedy, temperature, top-k, EOS stop).
+- `tests/unit/test_nn_transformer.py`: 6 unit tests covering exact parameter counts (tied & untied), strict causal attention masking (`weights[j > i] == 0`), causal invariance to future token perturbation, loss/gradients/generation, sinusoidal PE, and RTX 4050 CUDA forward/backward + VRAM budget.
+
+### Engineering Decisions
+
+1. **Reusing User's Existing CUDA Environment (`poyraz.env`)**
+   - **Problem:** Project `.venv` is kept lightweight (CPU/Track A) while PyTorch CUDA wheel download is ~2.5 GB.
+   - **Selected approach:** With user approval, reused the existing host CUDA virtual environment (`C:\Users\24406601057\Desktop\poyraz-dataset-generator\poyraz.env`, `Python 3.11.9`, `torch 2.6.0+cu124`, `CUDA True`) without modifying its `torch` installation, and decoupled `tests/conftest.py` from `personal_ai.logging` (`pydantic`) so `neural_network/` tests run cleanly in both `.venv` and `poyraz.env`.
+   - **Verification:** All 15 neural-network tests (B0 + B1 + B2/B3 including CUDA) pass inside `poyraz.env`, while `.venv` runs all 88 non-Torch tests and cleanly skips `test_nn_transformer.py` via `pytest.importorskip("torch")`.
+
+2. **Explicit Causal Masking & Pre-LN RoPE + SwiGLU Design**
+   - **Problem:** Ensure modern small-LM parameter efficiency and transparent, auditable causal masking (`AGENTS.md` Section 11).
+   - **Selected approach:** Built explicit `Q @ K^T / sqrt(d_h)` with a non-persistent upper-triangular boolean buffer (`causal_mask`), Pre-LN `RMSNorm`, RoPE, and `SwiGLUFFN`.
+   - **Verification:** Verified both zero future attention weights and exact logit invariance at prefix positions `0..t` when mutating tokens at `t+1..T-1`.
+
+### Verification Results (Verified)
+
+- **Lint (`ruff check src neural_network tests`):** Passed (`All checks passed!`).
+- **Format (`ruff format --check src neural_network tests`):** Passed (`70 files already formatted`).
+- **Type Checking (`mypy` strict mode):** Passed (`Success: no issues found in 70 source files`).
+- **Project `.venv` Test Suite (`pytest`):** Passed (**88 passed, 1 skipped** in `11.26s`).
+- **CUDA `poyraz.env` Test Suite (`pytest tests/unit/test_nn_*.py -v`):** Passed (**15 passed, 0 failed** in `7.52s`), including `test_decoder_cuda_forward_backward_and_vram_budget`.
+- **RTX 4050 VRAM Telemetry Probe (`NVIDIA GeForce RTX 4050 Laptop GPU`, FP32, `vocab=4096, d=384, L=6, H=6, ffn=1024, T=256, B=4`):**
+  - Unique parameters: `12,194,688` (~12.2M)
+  - Initial random-token cross-entropy loss: `8.3879` (expected theoretical uniform `ln(4096) = 8.3178`)
+  - Peak allocated VRAM (forward + backward): `355.34 MB` (well within 6,141 MB GPU budget).
+
+### Known Limitations & Deferred Work
+
+- KV-cache for faster autoregressive decoding is not yet implemented (`generate()` recomputes the context window per step); sufficient for B3 verification and can be added in B5 if inference latency warrants it.
+- Training loop, dataset batching, optimizer, LR schedule, checkpointing, and perplexity evaluation are scheduled for **B4** and **B5**.
+
+### Next Steps
+
+- **B4 (Training Pipeline):** Dataset loader/packing, train/validation split, AdamW, warmup + cosine decay LR schedule, gradient clipping, overfitting detection, checkpoint save/resume, and RTX 4050 training run on a small real corpus.

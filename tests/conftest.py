@@ -8,7 +8,9 @@ from collections.abc import Iterator
 
 import pytest
 
-from personal_ai.logging import APP_LOGGER_NAME
+# Keep conftest dependency-free so external CUDA venvs (e.g. poyraz.env) can run
+# neural_network tests without requiring Track A's pydantic dependency.
+APP_LOGGER_NAME = "personal_ai"
 
 
 @pytest.fixture(autouse=True)
