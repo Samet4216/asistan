@@ -377,3 +377,33 @@ Merged B4 into `v2-main` (`3b2950e`), pushed to `origin/v2-main`, and implemente
 ### Next Steps
 
 - **B6 (Agent Integration — Experimental Custom Conductor Provider):** Implement `CustomTransformerProvider(ModelProvider)` in `src/personal_ai/models/`, register it cleanly in `ModelRouter` (disabled/experimental until benchmarked), and run an end-to-end integration test proving our trained from-scratch Transformer can serve requests through `Orchestrator` and `ModelRouter`.
+
+
+---
+
+## 2026-12-19 — Milestone B6: Custom Transformer Agent Integration
+
+### Scope
+
+Merged B5 into `v2-main` (`92cbcdd`), pushed to `origin/v2-main`, and implemented Milestone **B6** on branch `feat/b6-custom-transformer-provider`:
+- `src/personal_ai/models/custom_provider.py`: `CustomTransformerProvider(ModelProvider)` and `format_chat_prompt(...)`, lazily importing `torch` and `neural_network.inference.TextGenerator.from_checkpoint(...)` so Track A remains 100% independent of PyTorch when the experimental backend is disabled.
+- `src/personal_ai/models/router.py`: Extended `ProviderTypeName` with `"custom_transformer"`, added checkpoint/tokenizer/sampling fields with strict validation to `ModelProfileConfig`, and wired `build_provider_from_profile` to instantiate `CustomTransformerProvider`.
+- `config/models.yaml`: Registered `custom_conductor` (`provider_type: custom_transformer`, `enabled: false` until a trained checkpoint passes benchmarks — preserving Track A's default Ollama routing untouched).
+- `tests/unit/test_custom_transformer_provider.py`: 4 tests covering deterministic prompt formatting, full `Orchestrator -> ModelRouter -> CustomTransformerProvider` execution and `AgentRunRecord` telemetry, missing-artifact graceful unavailability, and YAML profile loading.
+
+### Verification Results (Verified)
+
+- **Lint (`ruff check src neural_network tests`):** Passed (`All checks passed!`).
+- **Format (`ruff format --check src neural_network tests`):** Passed (`88 files already formatted`).
+- **Type Checking (`mypy` strict mode):** Passed (`Success: no issues found in 88 source files`).
+- **Project `.venv` Test Suite (`pytest`):** Passed (**97 passed, 3 skipped** in `4.90s`).
+- **CUDA `poyraz.env` Test Suite (`pytest tests/unit/test_nn_*.py -v`):** Passed (**28 passed, 0 failed** in `11.18s`).
+
+### Track B Status Summary (B0–B6 Complete)
+
+All core from-scratch Neural Network milestones (**B0 Math & Gradcheck**, **B1 Byte-Level BPE Tokenizer**, **B2–B3 Causal Decoder-Only Transformer**, **B4 AMP Training Pipeline**, **B5 Perplexity/Benchmark/Inference Engine**, **B6 Agent `ModelProvider` Integration**) are implemented, strictly typed, and verified on CPU and **NVIDIA GeForce RTX 4050 CUDA**.
+
+### Next Steps
+
+- **Train First Specialized Conductor Model** on curated task-routing / engineering datasets using our RTX 4050 pipeline, verify via `run_benchmark`, and optionally enable `custom_conductor` once benchmark targets are met; **OR**
+- **Resume Track A — Milestone A4 (Sandbox Execution & Test Engine)** to give the Coding Agent isolated command/pytest execution and automated debugging loops.

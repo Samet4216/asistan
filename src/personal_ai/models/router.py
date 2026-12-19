@@ -12,11 +12,12 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_valida
 
 from personal_ai.core.exceptions import ConfigurationError, ModelRoutingError
 from personal_ai.core.task_manager import TaskType
+from personal_ai.models.custom_provider import CustomTransformerProvider
 from personal_ai.models.external_provider import OpenAICompatibleProvider
 from personal_ai.models.local_provider import OllamaProvider
 from personal_ai.models.provider import ModelInfo, ModelProvider
 
-ProviderTypeName = Literal["ollama", "openai_compatible"]
+ProviderTypeName = Literal["ollama", "openai_compatible", "custom_transformer"]
 
 DEFAULT_MODELS_CONFIG_RELATIVE_PATH = Path("config") / "models.yaml"
 
@@ -29,17 +30,32 @@ class ModelProfileConfig(BaseModel):
     provider_type: ProviderTypeName
     enabled: bool = True
     model_name: str = Field(min_length=1)
-    base_url: str = Field(min_length=1)
+    base_url: str | None = None
     api_key_env: str | None = None
-    context_length: int = Field(default=2048, ge=128)
+    checkpoint_path: str | None = None
+    tokenizer_path: str | None = None
+    device: str = "auto"
+    top_k: int | None = Field(default=40, ge=1)
+    top_p: float | None = Field(default=0.9, gt=0.0, le=1.0)
+    repetition_penalty: float = Field(default=1.0, ge=1.0)
+    context_length: int = Field(default=2048, ge=16)
     timeout_seconds: float = Field(default=120.0, gt=0.0)
     temperature: float = Field(default=0.2, ge=0.0, le=2.0)
     capabilities: tuple[str, ...] = ()
 
     @model_validator(mode="after")
     def _validate_provider_fields(self) -> ModelProfileConfig:
+        if self.provider_type in {"ollama", "openai_compatible"} and not self.base_url:
+            raise ValueError(f"{self.provider_type} provider profiles must specify 'base_url'.")
         if self.provider_type == "openai_compatible" and not self.api_key_env:
             raise ValueError("openai_compatible provider profiles must specify 'api_key_env'.")
+        if self.provider_type == "custom_transformer" and (
+            not self.checkpoint_path or not self.tokenizer_path
+        ):
+            raise ValueError(
+                "custom_transformer provider profiles must specify "
+                "'checkpoint_path' and 'tokenizer_path'."
+            )
         return self
 
 
@@ -127,6 +143,7 @@ def build_provider_from_profile(
 ) -> ModelProvider:
     """Instantiate a concrete ``ModelProvider`` from a validated profile."""
     if profile.provider_type == "ollama":
+        assert profile.base_url is not None
         return OllamaProvider(
             model_name=profile.model_name,
             base_url=profile.base_url,
@@ -137,6 +154,23 @@ def build_provider_from_profile(
             transport=transport,
         )
 
+    if profile.provider_type == "custom_transformer":
+        assert profile.checkpoint_path is not None
+        assert profile.tokenizer_path is not None
+        return CustomTransformerProvider(
+            model_name=profile.model_name,
+            checkpoint_path=profile.checkpoint_path,
+            tokenizer_path=profile.tokenizer_path,
+            context_length=profile.context_length,
+            default_temperature=profile.temperature,
+            top_k=profile.top_k,
+            top_p=profile.top_p,
+            repetition_penalty=profile.repetition_penalty,
+            device=profile.device,
+            capabilities=profile.capabilities,
+        )
+
+    assert profile.base_url is not None
     assert profile.api_key_env is not None
     return OpenAICompatibleProvider(
         model_name=profile.model_name,

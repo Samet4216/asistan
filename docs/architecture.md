@@ -1,6 +1,6 @@
 # Architecture Overview
 
-This document describes the **currently implemented** architecture of Personal Engineering AI (Milestones **M0**, **A1**, **A2**, **A3**, and **B0–B5**). Future components listed in `TECHNICAL_SPECIFICATION.md` are intentionally omitted until implemented and verified.
+This document describes the **currently implemented** architecture of Personal Engineering AI (Milestones **M0**, **A1**, **A2**, **A3**, and **B0–B6**). Future components listed in `TECHNICAL_SPECIFICATION.md` are intentionally omitted until implemented and verified.
 
 ## High-Level Component Flow (M0 + A1 + A2 + A3)
 
@@ -15,7 +15,8 @@ Configuration & Structured Logging (`config.py`, `logging.py`)
   │      ├── EventBus (`core/event_bus.py`)        ──► Synchronous domain event pub/sub
   │      └── ModelRouter (`models/router.py`)      ──► TaskType -> ModelProvider resolution
   │            ├── OllamaProvider (`models/local_provider.py`)
-  │            └── OpenAICompatibleProvider (`models/external_provider.py`)
+  │            ├── OpenAICompatibleProvider (`models/external_provider.py`)
+  │            └── CustomTransformerProvider (`models/custom_provider.py`) [experimental]
   │
   ├──► Repository Analyzer (`repository/analyzer.py`)
   │      ├── RepositoryImporter (`repository/importer.py`)      ──► Local allowlist + safe remote clone
@@ -63,7 +64,8 @@ Configuration & Structured Logging (`config.py`, `logging.py`)
 - **`ModelProvider` (`provider.py`):** Abstract interface (`generate`, `get_model_info`, `is_available`) isolating application logic from specific model vendors.
 - **`OllamaProvider` (`local_provider.py`):** HTTP client (`httpx`) targeting Ollama `/api/chat` and `/api/tags`, enforcing explicit `num_ctx` (default `2048` for 6 GB VRAM) and connect/read timeouts, mapping transport failures to `ModelTimeoutError`, `ModelConnectionError`, and `ModelProviderError`.
 - **`OpenAICompatibleProvider` (`external_provider.py`):** HTTP client targeting `/chat/completions`. Reads API keys dynamically from the configured environment variable name (`api_key_env`) and omits credentials from `repr`, `ModelInfo`, and logs.
-- **`ModelRouter` (`router.py`):** Loads declarative provider profiles and routing rules from `config/models.yaml`, supports explicit alias overrides, and walks `fallback_order` when availability probing is enabled.
+- **`CustomTransformerProvider` (`custom_provider.py` — B6):** Experimental local `ModelProvider` lazily wrapping `neural_network.inference.TextGenerator.from_checkpoint(...)`. Keeps Track A completely independent of PyTorch when disabled (`enabled: false` in `config/models.yaml`) and records full token/latency telemetry into `AgentRunRecord`.
+- **`ModelRouter` (`router.py`):** Loads declarative provider profiles (`ollama`, `openai_compatible`, `custom_transformer`) and routing rules from `config/models.yaml`, supports explicit alias overrides, and walks `fallback_order` when availability probing is enabled.
 
 ### 4. Repository Analysis (`src/personal_ai/repository/`)
 
