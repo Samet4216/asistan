@@ -13,6 +13,7 @@ from personal_ai.agents.coding_agent import CodingAgent
 from personal_ai.config import AppSettings, load_settings
 from personal_ai.core.exceptions import (
     ConfigurationError,
+    ExecutionError,
     ModelRoutingError,
     RepositoryError,
 )
@@ -22,6 +23,7 @@ from personal_ai.logging import configure_logging, get_logger
 from personal_ai.models.router import ModelRouter, load_models_config
 from personal_ai.repository.analyzer import RepositoryAnalyzer
 from personal_ai.repository.importer import RepositoryImporter
+from personal_ai.testing.test_runner import TestRunner
 
 app = typer.Typer(
     name="personal-ai",
@@ -528,6 +530,63 @@ def code_command(
     if result.diff:
         typer.echo("\nDiff:")
         typer.echo(result.diff)
+
+
+@app.command("test")
+def test_command(
+    repo_path: Annotated[
+        Path,
+        typer.Argument(help="Target repository directory to run pytest inside."),
+    ],
+    targets: Annotated[
+        list[str] | None,
+        typer.Option(
+            "--target",
+            "-t",
+            help="Optional relative test file or directory path(s) to execute.",
+        ),
+    ] = None,
+    timeout: Annotated[
+        float,
+        typer.Option("--timeout", help="Maximum execution time in seconds."),
+    ] = 120.0,
+    config: Annotated[
+        Path | None,
+        typer.Option("--config", "-c", help="Optional path to a YAML configuration file."),
+    ] = None,
+    as_json: Annotated[
+        bool,
+        typer.Option("--json", help="Emit complete TestRunReport as JSON."),
+    ] = False,
+) -> None:
+    """Run pytest inside a confined subprocess sandbox and report structured results."""
+    settings = _load_or_exit(config)
+    configure_logging(settings.logging, logs_dir=settings.paths.logs_dir)
+
+    try:
+        runner = TestRunner(workspace_root=repo_path, timeout_seconds=timeout)
+        report = runner.run_pytest(test_paths=targets or None)
+    except ExecutionError as exc:
+        typer.echo(f"Execution error: {exc}", err=True)
+        raise typer.Exit(code=1) from exc
+
+    if as_json:
+        typer.echo(json.dumps(report.model_dump(mode="json"), indent=2, ensure_ascii=False))
+        if not report.succeeded:
+            raise typer.Exit(code=1)
+        return
+
+    status_label = "PASSED" if report.succeeded else ("TIMEOUT" if report.timed_out else "FAILED")
+    typer.echo(
+        f"Tests {status_label}: passed={report.passed} failed={report.failed} "
+        f"errors={report.errors} skipped={report.skipped} ({report.duration_ms}ms)"
+    )
+    for failure in report.failures:
+        detail = f" - {failure.summary}" if failure.summary else ""
+        typer.echo(f"  FAILED {failure.test_id}{detail}")
+
+    if not report.succeeded:
+        raise typer.Exit(code=1)
 
 
 def main() -> None:

@@ -57,3 +57,15 @@ class FileAccessError(PersonalAIError):
 
 class PatchApplyError(PersonalAIError):
     """Raised when model-generated edits cannot be applied deterministically."""
+
+
+class ExecutionError(PersonalAIError):
+    """Raised when sandboxed command execution fails."""
+
+
+class CommandPolicyViolationError(ExecutionError):
+    """Raised when a command violates sandbox allowlist or workspace confinement rules."""
+
+
+class ExecutionTimeoutError(ExecutionError):
+    """Raised when a sandboxed command exceeds its configured timeout."""

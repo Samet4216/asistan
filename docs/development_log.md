@@ -407,3 +407,30 @@ All core from-scratch Neural Network milestones (**B0 Math & Gradcheck**, **B1 B
 
 - **Train First Specialized Conductor Model** on curated task-routing / engineering datasets using our RTX 4050 pipeline, verify via `run_benchmark`, and optionally enable `custom_conductor` once benchmark targets are met; **OR**
 - **Resume Track A — Milestone A4 (Sandbox Execution & Test Engine)** to give the Coding Agent isolated command/pytest execution and automated debugging loops.
+
+
+---
+
+## 2026-12-19 — Milestone A4: Sandbox Execution & Test Engine
+
+### Scope
+
+Merged B6 into `v2-main` (`82e285a`), pushed to `origin/v2-main`, and implemented Milestone **A4** on branch `feat/a4-sandbox-and-test-engine`:
+- `src/personal_ai/core/exceptions.py`: Added `ExecutionError`, `CommandPolicyViolationError`, and `ExecutionTimeoutError`.
+- `src/personal_ai/execution/sandbox.py`: `SandboxPolicy`, `ExecutionResult`, and shell-free `SandboxExecutor` enforcing executable allowlists, dangerous Git subcommand blocking (`push`, `remote`, `config`, `clean`, `reset`, and `-c` overrides even after `-C <path>`), workspace `cwd` confinement, secret env-var scrubbing, default outbound network blocking, timeout termination, and output truncation.
+- `src/personal_ai/testing/test_runner.py`: `TestRunner`, `TestRunReport`, `TestFailure`, and `parse_pytest_output` running `pytest` and `py_compile` inside `SandboxExecutor`.
+- `src/personal_ai/interface/cli.py`: Added `personal-ai test <repo_path> [--target PATH] [--timeout SEC] [--json]`.
+- Added unit tests in `tests/unit/test_sandbox_executor.py` and `tests/unit/test_test_runner.py`.
+
+### Verification Results (Verified)
+
+- **Lint (`ruff check src neural_network tests`):** Passed (`All checks passed!`).
+- **Format (`ruff format --check src neural_network tests`):** Passed (`94 files already formatted`).
+- **Type Checking (`mypy` strict mode):** Passed (`Success: no issues found in 94 source files`).
+- **Project `.venv` Test Suite (`pytest`):** Passed (**105 passed, 3 skipped, 0 warnings** in `7.04s`).
+- **Live CLI Smoke Check (`personal-ai test . --target tests/unit/test_config.py`):** Exit `0`, reported `Tests PASSED: passed=10 failed=0 errors=0 skipped=0 (1190ms)`.
+
+### Next Steps
+
+- **A5 (Debugging & Self-Correction Loop):** Connect `TestRunner` to `CodingAgent` so failing tests trigger structured hypothesis-driven repair iterations with a strict iteration cap and rollback on unresolved failures.
+- **First Custom Conductor Training Run (Track B):** Train and benchmark our first specialized routing/conductor model on RTX 4050.

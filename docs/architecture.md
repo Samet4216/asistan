@@ -1,6 +1,6 @@
 # Architecture Overview
 
-This document describes the **currently implemented** architecture of Personal Engineering AI (Milestones **M0**, **A1**, **A2**, **A3**, and **B0–B6**). Future components listed in `TECHNICAL_SPECIFICATION.md` are intentionally omitted until implemented and verified.
+This document describes the **currently implemented** architecture of Personal Engineering AI (Milestones **M0**, **A1–A4**, and **B0–B6**). Future components listed in `TECHNICAL_SPECIFICATION.md` are intentionally omitted until implemented and verified.
 
 ## High-Level Component Flow (M0 + A1 + A2 + A3)
 
@@ -109,7 +109,12 @@ Configuration & Structured Logging (`config.py`, `logging.py`)
   - `inference/generator.py`: Checkpoint-backed `TextGenerator` (`from_checkpoint`, greedy/temperature/top-k/top-p decoding, EOS & stop-sequence handling, latency & tok/s telemetry).
   - `evaluation/metrics.py` & `evaluation/benchmark.py`: Token-weighted `compute_perplexity` and deterministic `run_benchmark` suite producing serializable `BenchmarkReport` outputs to gate deployment.
 
-### 7. CLI Entry Point (`src/personal_ai/interface/cli.py`)
+### 7. Sandbox Execution & Test Engine (`src/personal_ai/execution/`, `src/personal_ai/testing/` — A4)
+
+- **`SandboxExecutor` & `SandboxPolicy` (`execution/sandbox.py`):** Shell-free (`shell=False`) subprocess executor enforcing an executable allowlist (`python`, `pytest`, `ruff`, `mypy`, `git`), blocking dangerous Git subcommands (`push`, `remote`, `config`, `clean`, `reset`, and `-c` overrides even after `-C <dir>`), confining `cwd` inside `workspace_root`, scrubbing secret environment variables, blocking outbound proxy network access by default, enforcing strict timeouts, and truncating oversized output.
+- **`TestRunner` (`testing/test_runner.py`):** Executes `pytest` and `py_compile` syntax checks inside `SandboxExecutor` and parses structured `TestRunReport` counts (`passed`, `failed`, `errors`, `skipped`) and `TestFailure` summaries.
+
+### 8. CLI Entry Point (`src/personal_ai/interface/cli.py`)
 
 Exposes Typer commands:
 - `personal-ai version`
@@ -120,3 +125,4 @@ Exposes Typer commands:
 - `personal-ai analyze <path> [--symbol NAME] [--impact MODULE] [--json]`
 - `personal-ai import-repo <source> [--name NAME] [--json]`
 - `personal-ai code <repo_path> "<instruction>" [--file PATH] [--branch NAME] [--no-branch] [--dry-run] [--model ALIAS] [--json]`
+- `personal-ai test <repo_path> [--target PATH] [--timeout SEC] [--json]`
