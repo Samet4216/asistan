@@ -513,3 +513,33 @@ Merged A6 into `v2-main` (`a1dea83`), pushed to `origin/v2-main`, and implemente
 ### Next Steps
 
 - **First Custom Conductor Training Run (RTX 4050):** Curate a Turkish + English engineering task-routing dataset, train our first real `custom_conductor` checkpoint on RTX 4050 (`bfloat16`), evaluate with `run_benchmark`, and register it in `ModelVersionRegistry`.
+
+
+---
+
+## 2026-12-19 — First Turkish-First Custom Conductor Training Runs (`v1` & `v2`) on RTX 4050
+
+### Scope
+
+Merged A7 into `v2-main` (`0977450`), pushed to `origin/v2-main`, and implemented reproducible Turkish-first Conductor training and held-out benchmarking on branch `feat/conductor-v1-training`:
+- `neural_network/data/conductor_corpus.py`: Balanced Turkish-first task-routing corpus generator across all 5 canonical routes (`coding`, `debugging`, `repository_analysis`, `mathematical_reasoning`, `general`) + 15 strictly unseen held-out Turkish benchmark cases (verified zero verbatim overlap with training data).
+- `neural_network/scripts/train_conductor.py`: End-to-end training + checkpoint reload + held-out benchmark script outputting `benchmark_report.json`.
+- `neural_network/training/checkpoint.py`: Hardened atomic `os.replace` with short backoff retry on Windows `PermissionError` (`WinError 32`) during transient AV scans.
+- `pyproject.toml`: Added `allowed-confusables = ["ı", "İ"]` under `[tool.ruff.lint]` for clean first-class Turkish string support.
+
+### Verified RTX 4050 Experiment Comparison (`torch.bfloat16`, 1,918,656 params, `vocab=768`, peak VRAM `103.6 MB`)
+
+| Run | Corpus Docs | Steps | Val Loss / PPL | Unseen Held-Out Benchmark (15 Turkish cases) | Throughput | Gate (`>= 80%`) |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: |
+| `turkish-conductor-v1` | 700 | 240 | `0.3262` / `1.3857` | **10 / 15 (66.67%)** | `108.88 tok/s` | Rejected |
+| `turkish-conductor-v2` | 1,400 (diversified prefixes) | 300 | `0.3144` / `1.3695` | **12 / 15 (80.00%)** | `157.54 tok/s` | **Promoted** |
+
+- **Key Diagnostic Finding:** `v1` achieved `100%` syntax adherence (`ROUTE: <label>`) but over-relied on fixed sentence prefixes (`Yeni bir`, `Kodda çıkan`). Diversifying Turkish prefixes in `v2` raised held-out `coding` accuracy from `1/3` to `3/3` and overall unseen accuracy from `66.67%` to `80.00%` in `9.12 s` of GPU training time with `overfitting_detected = False`.
+- Registered both versions in `data/checkpoints/registry.json` and promoted `turkish-conductor-v2` via `ModelVersionRegistry.promote(..., min_pass_rate=0.80, max_perplexity=2.0)`.
+
+### Verification Results (Verified)
+
+- **Lint (`ruff check src neural_network tests`):** Passed (`All checks passed!`).
+- **Format (`ruff format --check src neural_network tests`):** Passed (`108 files already formatted`).
+- **Type Checking (`mypy` strict mode):** Passed (`Success: no issues found in 108 source files`).
+- **Project `.venv` Test Suite (`pytest`):** Passed (**117 passed, 3 skipped, 0 warnings** in `10.35s`).

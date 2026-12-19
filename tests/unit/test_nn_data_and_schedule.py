@@ -9,6 +9,8 @@ import pytest
 
 from neural_network.data import (
     TokenBlockDataset,
+    build_held_out_benchmark_cases,
+    build_turkish_conductor_corpus,
     load_text_corpus,
     prepare_token_splits,
 )
@@ -88,3 +90,17 @@ def test_training_config_validation_and_roundtrip() -> None:
 
     with pytest.raises(ValueError, match="min_learning_rate"):
         TrainingConfig(learning_rate=1e-4, min_learning_rate=2e-4)
+
+
+def test_turkish_conductor_corpus_is_balanced_and_disjoint_from_held_out_benchmark() -> None:
+    docs = build_turkish_conductor_corpus(seed=42)
+    cases = build_held_out_benchmark_cases()
+
+    assert len(docs) >= 500
+    assert len(cases) == 15
+
+    # Ensure no held-out benchmark prompt appears verbatim in the training corpus.
+    train_blob = "\n".join(docs)
+    for case in cases:
+        prompt_only = case.prompt.replace("\nASSISTANT:", "").strip()
+        assert prompt_only not in train_blob

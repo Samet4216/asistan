@@ -36,8 +36,8 @@ def test_bpe_tokenizer_trains_compresses_and_roundtrips_turkish_and_code(tmp_pat
     corpus = [
         "def train_step(model, optimizer, loss_fn):\n    loss.backward()\n    optimizer.step()\n",
         "def train_step(model, optimizer, loss_fn):\n    optimizer.zero_grad()\n",
-        "Derin öğrenme ve yapay sinir ağları için gradyan kontrolü çok önemlidir.\n",  # noqa: RUF001
-        "Derin öğrenme modelleri için tokenizer ve Transformer eğitimi yapıyoruz.\n",  # noqa: RUF001
+        "Derin öğrenme ve yapay sinir ağları için gradyan kontrolü çok önemlidir.\n",
+        "Derin öğrenme modelleri için tokenizer ve Transformer eğitimi yapıyoruz.\n",
         "class Orchestrator:\n"
         "    def route(self, task_type: str) -> str:\n"
         "        return task_type\n",
@@ -55,7 +55,7 @@ def test_bpe_tokenizer_trains_compresses_and_roundtrips_turkish_and_code(tmp_pat
     assert tokenizer.decode(encoded_code) == sample_code
 
     # Lossless Turkish + unseen characters roundtrip (zero <unk> tokens).
-    unseen_turkish = "Öğrenme hızı (lr=3e-4): ğüşıöçĞÜŞİÖÇ — beklenmeyen karakter!"  # noqa: RUF001
+    unseen_turkish = "Öğrenme hızı (lr=3e-4): ğüşıöçĞÜŞİÖÇ — beklenmeyen karakter!"
     encoded_tr = tokenizer.encode(unseen_turkish)
     assert tokenizer.unk_id not in encoded_tr
     assert tokenizer.decode(encoded_tr) == unseen_turkish
