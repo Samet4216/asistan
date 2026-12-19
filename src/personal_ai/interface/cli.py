@@ -22,6 +22,7 @@ from personal_ai.core.exceptions import (
 from personal_ai.core.orchestrator import Orchestrator
 from personal_ai.core.task_manager import TaskStatus, TaskType
 from personal_ai.interface.chat import ChatSession
+from personal_ai.interface.web_server import WebAppContext, WebServerError, create_web_server
 from personal_ai.knowledge import KnowledgeBase, KnowledgeError
 from personal_ai.logging import configure_logging, get_logger
 from personal_ai.memory import MemoryCategory, SQLiteMemoryStore, VerificationStatus
@@ -978,6 +979,52 @@ def knowledge_search_command(
     for hit in hits:
         preview = hit.content[:240].replace("\n", " ")
         typer.echo(f"[{hit.title} #{hit.chunk_index}] ({hit.source_path})\n  {preview}\n")
+
+
+@app.command("serve")
+def serve_command(
+    host: Annotated[str, typer.Option("--host", help="Loopback bind host.")] = "127.0.0.1",
+    port: Annotated[int, typer.Option("--port", min=1, max=65535, help="Local TCP port.")] = 8080,
+    model: Annotated[str | None, typer.Option("--model", "-m")] = None,
+    project: Annotated[str | None, typer.Option("--project", "-p")] = None,
+    config: Annotated[Path | None, typer.Option("--config", "-c")] = None,
+    models_config: Annotated[Path | None, typer.Option("--models-config")] = None,
+) -> None:
+    """Start the localhost-only Personal Engineering AI web dashboard and REST API."""
+    settings = _load_or_exit(config)
+    configure_logging(settings.logging, logs_dir=settings.paths.logs_dir)
+    orchestrator = _build_orchestrator(models_config or settings.models_config_file)
+    memory_store = SQLiteMemoryStore(settings.paths.data_dir / "memory.sqlite3")
+    project_tracker = ProjectTracker(settings.paths.data_dir / "tracking.sqlite3")
+    knowledge_base = KnowledgeBase(settings.paths.data_dir / "knowledge.sqlite3")
+    session = ChatSession(
+        orchestrator=orchestrator,
+        memory_store=memory_store,
+        project_tracker=project_tracker,
+        knowledge_base=knowledge_base,
+        project_id=project,
+        model_alias=model,
+    )
+    ctx = WebAppContext(
+        orchestrator=orchestrator,
+        memory_store=memory_store,
+        project_tracker=project_tracker,
+        knowledge_base=knowledge_base,
+        chat_session=session,
+    )
+    try:
+        server = create_web_server(ctx, host=host, port=port)
+    except WebServerError as exc:
+        typer.echo(f"Web server error: {exc}", err=True)
+        raise typer.Exit(code=1) from exc
+
+    typer.echo(f"Personal Engineering AI Web UI running at http://{host}:{port} (Ctrl+C to stop)")
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        typer.echo("\nShutting down local server.")
+    finally:
+        server.server_close()
 
 
 def main() -> None:

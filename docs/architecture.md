@@ -1,6 +1,6 @@
 # Architecture Overview
 
-This document describes the **currently implemented** architecture of Personal Engineering AI (Milestones **M0**, **A1–A10**, and **B0–B6**). Future components listed in `TECHNICAL_SPECIFICATION.md` are intentionally omitted until implemented and verified.
+This document describes the **currently implemented** architecture of Personal Engineering AI (Milestones **M0**, **A1–A11**, and **B0–B6**). Future components listed in `TECHNICAL_SPECIFICATION.md` are intentionally omitted until implemented and verified.
 
 ## High-Level Component Flow (M0 + A1 + A2 + A3)
 
@@ -144,3 +144,4 @@ Exposes Typer commands:
 - `personal-ai chat [--model ALIAS] [--project PROJECT_ID] [--check-availability]` (interactive REPL with bounded history, memory & knowledge recall, `/models`, `/projects`, `/memory`, `/kb`, `/remember`, `/clear`, `/exit`)
 - `personal-ai knowledge ingest <path...> [--db PATH] [--json]`
 - `personal-ai knowledge search "<query>" [--top-k N] [--db PATH] [--json]`
+- `personal-ai serve [--host 127.0.0.1] [--port 8080] [--project PROJECT_ID] [--model ALIAS]` (localhost-only dark-mode Web Dashboard + JSON REST API: `/`, `/api/health`, `/api/models`, `/api/projects`, `/api/memory`, `/api/knowledge`, `POST /api/chat`)

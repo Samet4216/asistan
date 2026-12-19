@@ -604,3 +604,22 @@ Merged A9 into `v2-main` (`14ac8b0`), pushed to `origin/v2-main`, and implemente
 - **Type Checking (`mypy` strict mode):** Passed (`Success: no issues found in 118 source files`).
 - **Project `.venv` Test Suite (`pytest`):** Passed (**123 passed, 3 skipped, 0 warnings** in `11.00s`).
 - **Live CLI Verification (`personal-ai knowledge ingest docs` + `personal-ai knowledge search "RMSNorm RoPE" --top-k 2`):** Exit `0`; indexed 4 docs into 79 chunks and returned exact matching chunks from `development_log.md` and `architecture.md`.
+
+
+---
+
+## 2026-12-19 — Milestone A11: Localhost-Only Web UI & JSON REST API
+
+### Scope
+
+Merged A10 into `v2-main` (`f46a091`), pushed to `origin/v2-main`, and implemented Milestone **A11** on branch `feat/a11-local-web-ui`:
+- `src/personal_ai/interface/web_server.py` & `dashboard.html`: Zero-dependency `ThreadingHTTPServer` bound strictly to loopback (`127.0.0.1`, `localhost`, `::1`; refuses `0.0.0.0`), 64 KB request size limit, `X-Content-Type-Options: nosniff`, XSS-safe DOM rendering (`textContent`), and JSON endpoints (`/api/health`, `/api/models`, `/api/projects`, `/api/memory`, `/api/knowledge`, `POST /api/chat`).
+- `src/personal_ai/interface/cli.py`: Added `personal-ai serve [--host 127.0.0.1] [--port 8080]`.
+- Added unit and live localhost HTTP tests in `tests/unit/test_web_server.py`.
+
+### Verification Results (Verified)
+
+- **Lint (`ruff check src neural_network tests`):** Passed (`All checks passed!`).
+- **Format (`ruff format --check src neural_network tests`):** Passed (`120 files already formatted`).
+- **Type Checking (`mypy` strict mode):** Passed (`Success: no issues found in 120 source files`).
+- **Project `.venv` Test Suite (`pytest`):** Passed (**125 passed, 3 skipped, 0 warnings**).
