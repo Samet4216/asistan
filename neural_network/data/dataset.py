@@ -9,7 +9,9 @@ from pathlib import Path
 
 from neural_network.tokenizer import BPETokenizer
 
-_IGNORED_DIRS = frozenset({".git", ".venv", "__pycache__", ".mypy_cache", ".ruff_cache", "node_modules"})
+_IGNORED_DIRS = frozenset(
+    {".git", ".venv", "__pycache__", ".mypy_cache", ".ruff_cache", "node_modules"}
+)
 _SECRET_FILENAMES = frozenset({".env", "credentials.json", "secrets.yaml", "secrets.yml"})
 _SECRET_SUFFIXES = (".pem", ".key", ".p12", ".pfx")
 
@@ -36,11 +38,7 @@ def load_text_corpus(
     for root in paths:
         if not root.exists():
             raise FileNotFoundError(f"Corpus path does not exist: {root}")
-        candidates: list[Path]
-        if root.is_file():
-            candidates = [root]
-        else:
-            candidates = sorted(p for p in root.rglob("*") if p.is_file())
+        candidates = [root] if root.is_file() else sorted(p for p in root.rglob("*") if p.is_file())
 
         for file_path in candidates:
             if any(part in _IGNORED_DIRS for part in file_path.parts):
@@ -95,7 +93,7 @@ def prepare_token_splits(
     rng = random.Random(seed)
     rng.shuffle(indices)
 
-    val_count = max(1, int(round(len(non_empty) * val_ratio)))
+    val_count = max(1, round(len(non_empty) * val_ratio))
     if val_count >= len(non_empty):
         val_count = len(non_empty) - 1
 

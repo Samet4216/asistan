@@ -346,3 +346,34 @@ Merged B2–B3 into `v2-main` (`4fe7cd8`), pushed to `origin/v2-main`, and imple
 
 - **B5 (Evaluation & Inference Engine):** Standalone `neural_network/evaluation/` (perplexity, structured JSON/routing accuracy benchmark) and `neural_network/inference/` (top-k, top-p/nucleus, temperature, repetition penalty, checkpoint-backed generator).
 - **B6 (Agent Integration):** Plug `CustomTransformerProvider(ModelProvider)` into `ModelRouter` as an experimental conductor/router backend, benchmarked before any default promotion.
+
+
+---
+
+## 2026-12-19 — Milestone B5: Evaluation & Inference Engine
+
+### Scope
+
+Merged B4 into `v2-main` (`3b2950e`), pushed to `origin/v2-main`, and implemented Milestone **B5** on branch `feat/b5-evaluation-and-inference`:
+- `neural_network/inference/sampler.py`: `SamplingConfig`, `apply_repetition_penalty`, `apply_top_k_top_p` (top-k + nucleus/top-p filtering), and `sample_next_token`.
+- `neural_network/inference/generator.py`: `TextGenerator` supporting direct initialization and `TextGenerator.from_checkpoint(checkpoint_path, tokenizer_path)`, EOS & stop-sequence termination, seeded sampling, and latency/throughput (`tokens_per_second`) telemetry.
+- `neural_network/evaluation/metrics.py`: Token-weighted `compute_perplexity` returning `PerplexityReport`.
+- `neural_network/evaluation/benchmark.py`: `BenchmarkCase`, `BenchmarkReport`, and `run_benchmark` combining validation perplexity with deterministic prompt-completion pass-rate checks.
+- Added `tests/unit/test_nn_eval_and_inference.py` covering sampling validation, repetition penalty, top-k/top-p filtering, end-to-end train -> checkpoint reload -> benchmark routing verification, and RTX 4050 CUDA inference & perplexity.
+
+### Verification Results (Verified)
+
+- **Lint (`ruff check src neural_network tests`):** Passed (`All checks passed!`).
+- **Format (`ruff format --check src neural_network tests`):** Passed (`86 files already formatted`).
+- **Type Checking (`mypy` strict mode):** Passed (`Success: no issues found in 86 source files`).
+- **Project `.venv` Test Suite (`pytest`):** Passed (**93 passed, 3 skipped**).
+- **CUDA `poyraz.env` Test Suite (`pytest tests/unit/test_nn_*.py -v`):** Passed (**28 passed, 0 failed** in `14.27s`), including `test_checkpoint_reload_text_generator_perplexity_and_benchmark` and `test_cuda_text_generator_and_perplexity`.
+
+### Known Limitations & Deferred Work
+
+- `TextGenerator` still recomputes the prompt+generated window per step without a KV-cache; acceptable for short conductor/routing outputs (`max_new_tokens <= 64`) and can be optimized later if long-context generation is needed.
+- `CustomTransformerProvider(ModelProvider)` adapter and `ModelRouter` integration are scheduled next in **B6**.
+
+### Next Steps
+
+- **B6 (Agent Integration — Experimental Custom Conductor Provider):** Implement `CustomTransformerProvider(ModelProvider)` in `src/personal_ai/models/`, register it cleanly in `ModelRouter` (disabled/experimental until benchmarked), and run an end-to-end integration test proving our trained from-scratch Transformer can serve requests through `Orchestrator` and `ModelRouter`.

@@ -1,6 +1,6 @@
 # Architecture Overview
 
-This document describes the **currently implemented** architecture of Personal Engineering AI (Milestones **M0**, **A1**, **A2**, **A3**, and **B0–B4**). Future components listed in `TECHNICAL_SPECIFICATION.md` are intentionally omitted until implemented and verified.
+This document describes the **currently implemented** architecture of Personal Engineering AI (Milestones **M0**, **A1**, **A2**, **A3**, and **B0–B5**). Future components listed in `TECHNICAL_SPECIFICATION.md` are intentionally omitted until implemented and verified.
 
 ## High-Level Component Flow (M0 + A1 + A2 + A3)
 
@@ -82,7 +82,7 @@ Configuration & Structured Logging (`config.py`, `logging.py`)
 - **`TaskPlanner` (`planner.py`):** Produces minimal, scoped `TaskPlan` steps and acceptance criteria before any edit occurs.
 - **`CodingAgent` (`coding_agent.py`):** Model-independent agent coordinating analysis, planning, isolated Git branch creation, `ModelProvider` patch generation, Python `ast.parse` syntax verification with automatic rollback on syntax errors, and unified diff reporting.
 
-### 6. From-Scratch Neural Network Track (`neural_network/` — Milestones B0–B4)
+### 6. From-Scratch Neural Network Track (`neural_network/` — Milestones B0–B5)
 
 - **`math_ops.py` (B0):** Explicit tensor rank/shape/matmul validation (`ShapeError`), numerically stable `matmul`, `softmax`, `cross_entropy`, and `layer_norm` forward + analytical backward passes, and central-difference `numerical_gradient` / `check_gradients`.
 - **`tokenizer/` (B1):**
@@ -102,6 +102,10 @@ Configuration & Structured Logging (`config.py`, `logging.py`)
   - `training/config.py` & `training/scheduler.py`: `TrainingConfig` hyperparameter schema and `CosineWarmupScheduler` (linear warmup + cosine decay).
   - `training/checkpoint.py`: Atomic checkpoint persistence (`save_checkpoint` / `load_checkpoint`) with model/optimizer states, hyperparameters, and metrics history.
   - `training/trainer.py`: `Trainer` with decoupled-weight-decay AdamW, gradient accumulation, gradient clipping, CUDA AMP (`bfloat16`/`float16`), periodic train/val perplexity evaluation, overfitting detection, peak VRAM tracking, `best.pt`/`last.pt`/`run_metadata.json`, and `resume_from`.
+- **`inference/` & `evaluation/` (B5):**
+  - `inference/sampler.py`: `SamplingConfig`, CTRL-style `apply_repetition_penalty`, `apply_top_k_top_p` (nucleus), and `sample_next_token`.
+  - `inference/generator.py`: Checkpoint-backed `TextGenerator` (`from_checkpoint`, greedy/temperature/top-k/top-p decoding, EOS & stop-sequence handling, latency & tok/s telemetry).
+  - `evaluation/metrics.py` & `evaluation/benchmark.py`: Token-weighted `compute_perplexity` and deterministic `run_benchmark` suite producing serializable `BenchmarkReport` outputs to gate deployment.
 
 ### 7. CLI Entry Point (`src/personal_ai/interface/cli.py`)
 
