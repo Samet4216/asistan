@@ -1,6 +1,6 @@
 # Architecture Overview
 
-This document describes the **currently implemented** architecture of Personal Engineering AI (Milestones **M0**, **A1–A8**, and **B0–B6**). Future components listed in `TECHNICAL_SPECIFICATION.md` are intentionally omitted until implemented and verified.
+This document describes the **currently implemented** architecture of Personal Engineering AI (Milestones **M0**, **A1–A9**, and **B0–B6**). Future components listed in `TECHNICAL_SPECIFICATION.md` are intentionally omitted until implemented and verified.
 
 ## High-Level Component Flow (M0 + A1 + A2 + A3)
 
@@ -140,3 +140,4 @@ Exposes Typer commands:
 - `personal-ai project register <path> [--name NAME] [--notes TEXT] [--json]`
 - `personal-ai project list [--json]`
 - `personal-ai project status <project_id> [--limit N] [--json]`
+- `personal-ai chat [--model ALIAS] [--project PROJECT_ID] [--check-availability]` (interactive REPL with bounded history, memory recall, `/models`, `/projects`, `/memory`, `/remember`, `/clear`, `/exit`)

@@ -21,6 +21,7 @@ from personal_ai.core.exceptions import (
 )
 from personal_ai.core.orchestrator import Orchestrator
 from personal_ai.core.task_manager import TaskStatus, TaskType
+from personal_ai.interface.chat import ChatSession
 from personal_ai.logging import configure_logging, get_logger
 from personal_ai.memory import MemoryCategory, SQLiteMemoryStore, VerificationStatus
 from personal_ai.models.router import ModelRouter, load_models_config
@@ -857,6 +858,62 @@ def project_status_command(
         typer.echo("Recent Activities:")
         for act in activities:
             typer.echo(f"  - [{act.activity_type.value}] {act.summary}")
+
+
+@app.command("chat")
+def chat_command(
+    model: Annotated[
+        str | None,
+        typer.Option("--model", "-m", help="Optional explicit model alias override."),
+    ] = None,
+    project: Annotated[
+        str | None,
+        typer.Option("--project", "-p", help="Optional project ID to scope memory recall."),
+    ] = None,
+    check_availability: Annotated[
+        bool,
+        typer.Option("--check-availability", help="Probe model availability before routing."),
+    ] = False,
+    config: Annotated[
+        Path | None,
+        typer.Option("--config", "-c", help="Optional path to a YAML configuration file."),
+    ] = None,
+    models_config: Annotated[
+        Path | None,
+        typer.Option("--models-config", help="Optional path to models.yaml."),
+    ] = None,
+) -> None:
+    """Start an interactive engineering assistant CLI session."""
+    settings = _load_or_exit(config)
+    configure_logging(settings.logging, logs_dir=settings.paths.logs_dir)
+    orchestrator = _build_orchestrator(
+        models_config or settings.models_config_file,
+        check_availability=check_availability,
+    )
+    memory_store = SQLiteMemoryStore(settings.paths.data_dir / "memory.sqlite3")
+    project_tracker = ProjectTracker(settings.paths.data_dir / "tracking.sqlite3")
+    session = ChatSession(
+        orchestrator=orchestrator,
+        memory_store=memory_store,
+        project_tracker=project_tracker,
+        project_id=project,
+        model_alias=model,
+    )
+
+    typer.echo("Personal Engineering AI interactive chat. Type /help or /exit.")
+    while True:
+        try:
+            user_line = typer.prompt("You", prompt_suffix="> ")
+        except (EOFError, KeyboardInterrupt, typer.Abort):
+            typer.echo("\nGoodbye.")
+            break
+
+        outcome = session.handle_input(user_line)
+        if outcome.output:
+            meta = f" [{outcome.model_name}, {outcome.duration_ms}ms]" if outcome.model_name else ""
+            typer.echo(f"\nAI{meta}:\n{outcome.output}\n")
+        if outcome.should_exit:
+            break
 
 
 def main() -> None:

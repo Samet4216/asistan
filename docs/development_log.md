@@ -564,3 +564,23 @@ Merged the real-data training pipeline into `v2-main` (`afeade0`), pushed to `or
 - **Format (`ruff format --check src neural_network tests`):** Passed (`111 files already formatted`).
 - **Type Checking (`mypy` strict mode):** Passed (`Success: no issues found in 111 source files`).
 - **Project `.venv` Test Suite (`pytest`):** Passed (**119 passed, 3 skipped, 0 warnings**).
+
+
+---
+
+## 2026-12-19 — Milestone A9: Interactive CLI Chat Interface & README Refresh
+
+### Scope
+
+Merged A8 into `v2-main` (`f83a1cc`), pushed to `origin/v2-main`, and implemented Milestone **A9** on branch `feat/a9-interactive-chat`:
+- `src/personal_ai/interface/chat.py`: `ChatSession` & `ChatTurnOutcome` connecting `Orchestrator`, `SQLiteMemoryStore`, and `ProjectTracker` with bounded in-session history, automatic memory recall, secret-safe `/remember`, and deterministic slash commands (`/help`, `/models`, `/projects`, `/memory`, `/remember`, `/clear`, `/exit`).
+- `src/personal_ai/interface/cli.py`: Added `personal-ai chat [--model] [--project] [--check-availability]`.
+- Updated `README.md` and `docs/architecture.md` to reflect all implemented M0 + A1–A9 + B0–B6 capabilities accurately.
+- Added unit tests in `tests/unit/test_chat_session.py`.
+
+### Verification Results (Verified)
+
+- **Lint (`ruff check src neural_network tests`):** Passed (`All checks passed!`).
+- **Format (`ruff format --check src neural_network tests`):** Passed (`113 files already formatted`).
+- **Type Checking (`mypy` strict mode):** Passed (`Success: no issues found in 113 source files`).
+- **Project `.venv` Test Suite (`pytest`):** Passed (**120 passed, 3 skipped, 0 warnings**).
