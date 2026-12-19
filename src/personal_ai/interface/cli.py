@@ -15,12 +15,14 @@ from personal_ai.config import AppSettings, load_settings
 from personal_ai.core.exceptions import (
     ConfigurationError,
     ExecutionError,
+    MemoryStoreError,
     ModelRoutingError,
     RepositoryError,
 )
 from personal_ai.core.orchestrator import Orchestrator
 from personal_ai.core.task_manager import TaskStatus, TaskType
 from personal_ai.logging import configure_logging, get_logger
+from personal_ai.memory import MemoryCategory, SQLiteMemoryStore, VerificationStatus
 from personal_ai.models.router import ModelRouter, load_models_config
 from personal_ai.repository.analyzer import RepositoryAnalyzer
 from personal_ai.repository.importer import RepositoryImporter
@@ -655,6 +657,103 @@ def debug_command(
     if result.error:
         typer.echo(f"Blocker: {result.error}", err=True)
         raise typer.Exit(code=1)
+
+
+memory_app = typer.Typer(help="Manage persistent Identity, Project, Episodic, and Skill memories.")
+app.add_typer(memory_app, name="memory")
+
+
+@memory_app.command("add")
+def memory_add_command(
+    category: Annotated[MemoryCategory, typer.Argument(help="Memory category.")],
+    title: Annotated[str, typer.Argument(help="Short memory title.")],
+    content: Annotated[str, typer.Argument(help="Memory content (must not contain secrets).")],
+    source: Annotated[str, typer.Option("--source", "-s", help="Provenance / source of record.")],
+    project: Annotated[str | None, typer.Option("--project", "-p", help="Project ID link.")] = None,
+    topic: Annotated[
+        str | None,
+        typer.Option("--topic", help="Topic key for contradiction detection."),
+    ] = None,
+    confidence: Annotated[float, typer.Option("--confidence", min=0.0, max=1.0)] = 0.8,
+    status: Annotated[VerificationStatus, typer.Option("--status")] = VerificationStatus.OBSERVED,
+    db_path: Annotated[Path | None, typer.Option("--db", help="Optional SQLite DB path.")] = None,
+    config: Annotated[Path | None, typer.Option("--config", "-c")] = None,
+    as_json: Annotated[bool, typer.Option("--json")] = False,
+) -> None:
+    """Add a verified or observed memory entry to the SQLite store."""
+    settings = _load_or_exit(config)
+    configure_logging(settings.logging, logs_dir=settings.paths.logs_dir)
+    target_db = db_path or (settings.paths.data_dir / "memory.sqlite3")
+
+    try:
+        store = SQLiteMemoryStore(target_db)
+        write_res = store.add(
+            category=category,
+            title=title,
+            content=content,
+            source=source,
+            confidence=confidence,
+            verification_status=status,
+            project_id=project,
+            topic_key=topic,
+        )
+    except MemoryStoreError as exc:
+        typer.echo(f"Memory error: {exc}", err=True)
+        raise typer.Exit(code=1) from exc
+
+    if as_json:
+        typer.echo(json.dumps(write_res.model_dump(mode="json"), indent=2, ensure_ascii=False))
+        return
+
+    rec = write_res.record
+    if not write_res.created:
+        typer.echo(f"Duplicate ignored (existing id: {rec.memory_id}).")
+        return
+    conflict_note = f" [CONTRADICTS {write_res.contradicts_id}]" if write_res.contradicts_id else ""
+    typer.echo(
+        f"Saved {rec.memory_id} ({rec.category.value}, {rec.verification_status.value})"
+        f"{conflict_note}: {rec.title}"
+    )
+
+
+@memory_app.command("search")
+def memory_search_command(
+    query: Annotated[str | None, typer.Argument(help="Optional keyword filter.")] = None,
+    category: Annotated[MemoryCategory | None, typer.Option("--category")] = None,
+    project: Annotated[str | None, typer.Option("--project", "-p")] = None,
+    include_outdated: Annotated[bool, typer.Option("--include-outdated")] = False,
+    limit: Annotated[int, typer.Option("--limit", min=1, max=100)] = 20,
+    db_path: Annotated[Path | None, typer.Option("--db", help="Optional SQLite DB path.")] = None,
+    config: Annotated[Path | None, typer.Option("--config", "-c")] = None,
+    as_json: Annotated[bool, typer.Option("--json")] = False,
+) -> None:
+    """Search stored memories by keyword, category, and project."""
+    settings = _load_or_exit(config)
+    configure_logging(settings.logging, logs_dir=settings.paths.logs_dir)
+    target_db = db_path or (settings.paths.data_dir / "memory.sqlite3")
+    store = SQLiteMemoryStore(target_db)
+    records = store.search(
+        query,
+        category=category,
+        project_id=project,
+        include_outdated=include_outdated,
+        limit=limit,
+    )
+
+    if as_json:
+        payload = [rec.model_dump(mode="json") for rec in records]
+        typer.echo(json.dumps(payload, indent=2, ensure_ascii=False))
+        return
+
+    if not records:
+        typer.echo("No matching memories found.")
+        return
+
+    for rec in records:
+        typer.echo(
+            f"[{rec.memory_id}] ({rec.category.value} | {rec.verification_status.value} | "
+            f"conf={rec.confidence:.2f}) {rec.title}: {rec.content}"
+        )
 
 
 def main() -> None:

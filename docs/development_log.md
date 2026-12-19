@@ -461,3 +461,30 @@ Merged A4 into `v2-main` (`925ec1f`), pushed to `origin/v2-main`, and implemente
 
 - **A6 (Persistent Memory & SQLite Storage):** SQLite persistence for tasks, runs, repository symbols, and the 4 memory categories (Identity, Project, Episodic, Skill) with source/timestamp/confidence/verification metadata; **OR**
 - **First Custom Conductor Training Run (Track B):** Train and benchmark our first specialized task-routing Transformer checkpoint on RTX 4050.
+
+
+---
+
+## 2026-12-19 — Milestone A6: Persistent 4-Category Memory System (SQLite)
+
+### Scope
+
+Merged A5 into `v2-main` (`18a2ebe`), pushed to `origin/v2-main`, and implemented Milestone **A6** on branch `feat/a6-memory-system`:
+- `src/personal_ai/core/exceptions.py`: Added `MemoryStoreError` and `MemorySecurityError`.
+- `src/personal_ai/memory/models.py`: `MemoryCategory` (`identity`, `project`, `episodic`, `skill`), `VerificationStatus` (`verified`, `observed`, `inferred`, `untested`), `MemoryRecord`, and `MemoryWriteResult`.
+- `src/personal_ai/memory/store.py`: Zero-dependency WAL-mode `SQLiteMemoryStore` enforcing secret rejection, exact deduplication, contradiction preservation (`contradicts_id` + `list_contradictions`), non-destructive `mark_outdated`, evidence-gated `promote_verification`, and filtered keyword search.
+- `src/personal_ai/interface/cli.py`: Added `personal-ai memory add` and `personal-ai memory search` CLI subcommands.
+- `docs/database.md`: Documented the exact SQLite schema, indexes, and enforced memory policies.
+- Added unit tests in `tests/unit/test_memory_store.py`.
+
+### Verification Results (Verified)
+
+- **Lint (`ruff check src neural_network tests`):** Passed (`All checks passed!`).
+- **Format (`ruff format --check src neural_network tests`):** Passed (`100 files already formatted`).
+- **Type Checking (`mypy` strict mode):** Passed (`Success: no issues found in 100 source files`).
+- **Project `.venv` Test Suite (`pytest`):** Passed (**113 passed, 3 skipped, 0 warnings**).
+
+### Next Steps
+
+- **First Custom Conductor Training Run (RTX 4050):** Build a curated task-routing dataset, train & benchmark our first real `custom_conductor` checkpoint on RTX 4050, and record verified benchmark results in `MemoryStore`.
+- **A7 (Experience Collection & Learning Pipeline):** Collect verified task/debugging episodes into candidate training examples without auto-updating weights (`AGENTS.md` Section 8).

@@ -1,0 +1,42 @@
+# Database Schema (`docs/database.md`)
+
+This document describes the currently implemented SQLite database schema for **Personal Engineering AI** (Milestone **A6**).
+
+## Storage Engine
+
+- **Engine:** Python standard library `sqlite3` (zero external ORM dependency)
+- **Default Path:** `data/memory.sqlite3` (configured via `paths.data_dir`)
+- **Pragmas:** `PRAGMA journal_mode=WAL;`, `PRAGMA foreign_keys=ON;`
+
+## Table: `memories`
+
+Stores all four long-term memory categories defined in `AGENTS.md` Section 7 (`identity`, `project`, `episodic`, `skill`).
+
+| Column | Type | Nullable | Description |
+| :--- | :--- | :--- | :--- |
+| `memory_id` | `TEXT PRIMARY KEY` | No | Unique identifier (`mem_<12 hex chars>`) |
+| `category` | `TEXT` | No | One of `identity`, `project`, `episodic`, `skill` |
+| `title` | `TEXT` | No | Concise summary title |
+| `content` | `TEXT` | No | Structured or plain-text memory payload (secret-scanned before write) |
+| `source` | `TEXT` | No | Provenance / evidence source |
+| `confidence` | `REAL` | No | Confidence score in `[0.0, 1.0]` |
+| `verification_status` | `TEXT` | No | One of `verified`, `observed`, `inferred`, `untested` |
+| `project_id` | `TEXT` | Yes | Optional project link |
+| `topic_key` | `TEXT` | Yes | Normalized topic key used for contradiction detection |
+| `tags_json` | `TEXT` | No | JSON array of normalized lowercase tags |
+| `is_outdated` | `INTEGER` | No | `0` (active) or `1` (flagged outdated; historical record preserved) |
+| `contradicts_id` | `TEXT` | Yes | Links to an earlier active record on the same `(category, project_id, topic_key)` with differing content |
+| `created_at` | `TEXT` | No | ISO-8601 UTC creation timestamp |
+| `updated_at` | `TEXT` | No | ISO-8601 UTC last-update timestamp |
+
+### Indexes
+
+- `idx_memories_category_project (category, project_id, is_outdated)`
+- `idx_memories_topic (category, project_id, topic_key)`
+
+## Enforced Data Policies
+
+1. **Secret Rejection:** Writes are scanned against API key, token, password, and private-key patterns before any SQL insert/update (`MemorySecurityError`).
+2. **Exact Deduplication:** Active records with matching `(category, project_id, title, content)` return the existing record instead of creating duplicates.
+3. **Contradiction Preservation:** Conflicting records sharing `(category, project_id, topic_key)` are both preserved, with the newer record pointing to the older via `contradicts_id`.
+4. **Verification Discipline:** Promoting `verification_status` requires an explicit non-empty `evidence_source`.

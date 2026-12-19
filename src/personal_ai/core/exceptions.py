@@ -69,3 +69,11 @@ class CommandPolicyViolationError(ExecutionError):
 
 class ExecutionTimeoutError(ExecutionError):
     """Raised when a sandboxed command exceeds its configured timeout."""
+
+
+class MemoryStoreError(PersonalAIError):
+    """Raised when a persistent memory operation fails or violates memory policy."""
+
+
+class MemorySecurityError(MemoryStoreError):
+    """Raised when a memory payload appears to contain secrets or credentials."""
