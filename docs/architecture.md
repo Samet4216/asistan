@@ -82,7 +82,15 @@ Configuration & Structured Logging (`config.py`, `logging.py`)
 - **`TaskPlanner` (`planner.py`):** Produces minimal, scoped `TaskPlan` steps and acceptance criteria before any edit occurs.
 - **`CodingAgent` (`coding_agent.py`):** Model-independent agent coordinating analysis, planning, isolated Git branch creation, `ModelProvider` patch generation, Python `ast.parse` syntax verification with automatic rollback on syntax errors, and unified diff reporting.
 
-### 6. CLI Entry Point (`src/personal_ai/interface/cli.py`)
+### 6. From-Scratch Neural Network Track (`neural_network/` — Milestones B0 & B1)
+
+- **`math_ops.py` (B0):** Explicit tensor rank/shape/matmul validation (`ShapeError`), numerically stable `matmul`, `softmax`, `cross_entropy`, and `layer_norm` forward + analytical backward passes, and central-difference `numerical_gradient` / `check_gradients`.
+- **`tokenizer/` (B1):**
+  - `vocabulary.py`: Bidirectional token-ID registry with fixed special tokens (`<pad>=0`, `<unk>=1`, `<bos>=2`, `<eos>=3`, `<sep>=4`) and JSON persistence.
+  - `bpe.py`: From-scratch Byte-Level BPE trainer and merge engine operating on raw UTF-8 bytes (256 base byte tokens) for 100% lossless English, Turkish, and source code encoding/decoding.
+  - `tokenizer.py`: High-level `BPETokenizer` facade supporting NFC normalization, BOS/EOS markers, batch truncation/padding, and save/load.
+
+### 7. CLI Entry Point (`src/personal_ai/interface/cli.py`)
 
 Exposes Typer commands:
 - `personal-ai version`

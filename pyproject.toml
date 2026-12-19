@@ -17,8 +17,12 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+nn = [
+    "numpy>=1.26,<3.0",
+]
 dev = [
     "mypy>=1.11",
+    "numpy>=1.26,<3.0",
     "pytest>=8.0",
     "ruff>=0.6",
     "types-PyYAML>=6.0.12",
@@ -33,7 +37,7 @@ where = ["src"]
 [tool.ruff]
 target-version = "py311"
 line-length = 100
-src = ["src", "tests"]
+src = ["src", "neural_network", "tests"]
 
 [tool.ruff.lint]
 select = [
@@ -48,13 +52,16 @@ select = [
     "RUF",
 ]
 
+[tool.ruff.lint.isort]
+known-first-party = ["personal_ai", "neural_network"]
+
 [tool.ruff.format]
 quote-style = "double"
 indent-style = "space"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-pythonpath = ["src"]
+pythonpath = ["src", "."]
 python_files = ["test_*.py"]
 python_functions = ["test_*"]
 norecursedirs = [".venv", ".git", "build", "dist"]
@@ -62,8 +69,8 @@ addopts = "-v --tb=short"
 
 [tool.mypy]
 python_version = "3.11"
-mypy_path = "src"
-files = ["src/personal_ai", "tests"]
+mypy_path = ["src", "."]
+files = ["src/personal_ai", "neural_network", "tests"]
 strict = true
 warn_unused_configs = true
 warn_redundant_casts = true

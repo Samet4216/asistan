@@ -228,3 +228,29 @@ Implemented Milestone **A3** on branch `feat/a3-coding-agent`:
 ### Next Steps
 
 - **Track A / A4 (Sandbox & Test Engine)** or **Track B / B0–B1 (From-Scratch Neural Network: Tensor/Gradcheck + BPE Tokenizer)** for our custom conductor/router model track.
+
+
+---
+
+## 2026-12-19 — Milestones B0 & B1: Neural Network Math Foundation & From-Scratch BPE Tokenizer
+
+### Scope
+
+Started Track B (`neural_network/`) on branch `feat/b0-b1-math-and-tokenizer`:
+- **B0 (`neural_network/math_ops.py`):** Explicit tensor shape guards (`assert_ndim`, `assert_shape`, `assert_matmul_compatible`), forward + analytical backward implementations for batched `matmul`, numerically stable `softmax`, `cross_entropy`, and `layer_norm`, plus central-difference `numerical_gradient` and `check_gradients`.
+- **B1 (`neural_network/tokenizer/`):**
+  - `vocabulary.py`: Deterministic special tokens (`<pad>=0`, `<unk>=1`, `<bos>=2`, `<eos>=3`, `<sep>=4`) and JSON save/load.
+  - `bpe.py`: From-scratch Byte-Level BPE (`ByteLevelBPE`) with deterministic frequency/lexicographic tie-breaking over UTF-8 byte sequences (lossless for Turkish, English, and source code; zero `<unk>` tokens on valid UTF-8).
+  - `tokenizer.py`: `BPETokenizer` with Unicode NFC normalization, BOS/EOS wrapping, batch padding/truncation, and JSON persistence.
+- Added `numpy>=1.26,<3.0` (`numpy==2.4.6`) under `[project.optional-dependencies]` (`nn` and `dev`) and included `neural_network` in Ruff, Mypy strict, and Pytest configurations.
+
+### Verification Results (Verified)
+
+- **Lint (`ruff check src neural_network tests`):** Passed (`All checks passed!`).
+- **Format (`ruff format --check src neural_network tests`):** Passed (`61 files already formatted`).
+- **Type Checking (`mypy` strict mode):** Passed (`Success: no issues found in 61 source files`).
+- **Unit & Integration Tests (`pytest`):** Passed (**88 passed, 0 failed** in `5.73s`), including all analytical-vs-numerical gradient checks (`rtol=1e-5, atol=1e-7`) and lossless Turkish + Python code BPE roundtrip/persistence tests.
+
+### Next Steps
+
+- **B2 & B3 (Transformer Components + Decoder-Only Causal Transformer):** Install PyTorch CUDA (`torch+cu121`) into `.venv` and implement `embedding.py`, `positional_encoding.py`, `attention.py` (causal masking verified), `feed_forward.py`, `transformer_block.py`, and `decoder.py`.
