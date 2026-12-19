@@ -544,3 +544,23 @@ Replaced the earlier synthetic template experiment with a strictly real-data tra
 - **Format (`ruff format --check src neural_network tests`):** Passed (`107 files already formatted`).
 - **Type Checking (`mypy` strict mode):** Passed (`Success: no issues found in 107 source files`).
 - **Project `.venv` Test Suite (`pytest`):** Passed (**117 passed, 3 skipped, 0 warnings**).
+
+
+---
+
+## 2026-12-19 — Milestone A8: Technical Project & Activity Tracker + Security Documentation
+
+### Scope
+
+Merged the real-data training pipeline into `v2-main` (`afeade0`), pushed to `origin/v2-main`, and implemented Milestone **A8** on branch `feat/a8-project-tracker`:
+- `src/personal_ai/tracking/models.py` & `src/personal_ai/tracking/tracker.py`: Explicit engineering-only SQLite `ProjectTracker` (`data/tracking.sqlite3`) recording real AST module/symbol counts, Git branch, test status, and chronological activity records with secret rejection.
+- `src/personal_ai/interface/cli.py`: Added `personal-ai project register`, `personal-ai project list`, and `personal-ai project status`.
+- `docs/security.md`: Documented all implemented and test-verified security controls (completing all 5 required documentation files in `AGENTS.md` Section 12).
+- Updated `docs/architecture.md`, `docs/database.md`, and added `tests/unit/test_project_tracker.py`.
+
+### Verification Results (Verified)
+
+- **Lint (`ruff check src neural_network tests`):** Passed (`All checks passed!`).
+- **Format (`ruff format --check src neural_network tests`):** Passed (`111 files already formatted`).
+- **Type Checking (`mypy` strict mode):** Passed (`Success: no issues found in 111 source files`).
+- **Project `.venv` Test Suite (`pytest`):** Passed (**119 passed, 3 skipped, 0 warnings**).

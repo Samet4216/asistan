@@ -27,6 +27,7 @@ from personal_ai.models.router import ModelRouter, load_models_config
 from personal_ai.repository.analyzer import RepositoryAnalyzer
 from personal_ai.repository.importer import RepositoryImporter
 from personal_ai.testing.test_runner import TestRunner
+from personal_ai.tracking import ProjectTracker, ProjectTrackerError
 
 app = typer.Typer(
     name="personal-ai",
@@ -754,6 +755,108 @@ def memory_search_command(
             f"[{rec.memory_id}] ({rec.category.value} | {rec.verification_status.value} | "
             f"conf={rec.confidence:.2f}) {rec.title}: {rec.content}"
         )
+
+
+project_app = typer.Typer(help="Track engineering projects and technical activity.")
+app.add_typer(project_app, name="project")
+
+
+@project_app.command("register")
+def project_register_command(
+    repo_path: Annotated[Path, typer.Argument(help="Local project directory to register.")],
+    name: Annotated[str | None, typer.Option("--name", "-n", help="Project display name.")] = None,
+    notes: Annotated[str, typer.Option("--notes", help="Optional technical notes.")] = "",
+    db_path: Annotated[Path | None, typer.Option("--db", help="Optional SQLite DB path.")] = None,
+    config: Annotated[Path | None, typer.Option("--config", "-c")] = None,
+    as_json: Annotated[bool, typer.Option("--json")] = False,
+) -> None:
+    """Register or refresh an engineering project with AST and Git metadata."""
+    settings = _load_or_exit(config)
+    configure_logging(settings.logging, logs_dir=settings.paths.logs_dir)
+    target_db = db_path or (settings.paths.data_dir / "tracking.sqlite3")
+    try:
+        tracker = ProjectTracker(target_db)
+        project = tracker.register_project(repo_path, name=name, notes=notes)
+    except (ProjectTrackerError, MemoryStoreError) as exc:
+        typer.echo(f"Project tracker error: {exc}", err=True)
+        raise typer.Exit(code=1) from exc
+
+    if as_json:
+        typer.echo(json.dumps(project.model_dump(mode="json"), indent=2, ensure_ascii=False))
+        return
+    typer.echo(
+        f"Registered {project.project_id} ({project.name}): "
+        f"branch={project.active_branch or '-'}, "
+        f"modules={project.module_count}, symbols={project.symbol_count}"
+    )
+
+
+@project_app.command("list")
+def project_list_command(
+    db_path: Annotated[Path | None, typer.Option("--db", help="Optional SQLite DB path.")] = None,
+    config: Annotated[Path | None, typer.Option("--config", "-c")] = None,
+    as_json: Annotated[bool, typer.Option("--json")] = False,
+) -> None:
+    """List all tracked engineering projects."""
+    settings = _load_or_exit(config)
+    configure_logging(settings.logging, logs_dir=settings.paths.logs_dir)
+    target_db = db_path or (settings.paths.data_dir / "tracking.sqlite3")
+    tracker = ProjectTracker(target_db)
+    projects = tracker.list_projects()
+
+    if as_json:
+        payload = [p.model_dump(mode="json") for p in projects]
+        typer.echo(json.dumps(payload, indent=2, ensure_ascii=False))
+        return
+    if not projects:
+        typer.echo("No tracked projects yet.")
+        return
+    for proj in projects:
+        typer.echo(
+            f"[{proj.project_id}] {proj.name} ({proj.status.value}) | "
+            f"branch={proj.active_branch or '-'} | modules={proj.module_count} | "
+            f"symbols={proj.symbol_count}"
+        )
+
+
+@project_app.command("status")
+def project_status_command(
+    project_id: Annotated[str, typer.Argument(help="Registered project ID.")],
+    limit: Annotated[int, typer.Option("--limit", min=1, max=50)] = 10,
+    db_path: Annotated[Path | None, typer.Option("--db", help="Optional SQLite DB path.")] = None,
+    config: Annotated[Path | None, typer.Option("--config", "-c")] = None,
+    as_json: Annotated[bool, typer.Option("--json")] = False,
+) -> None:
+    """Show project snapshot and recent technical activities."""
+    settings = _load_or_exit(config)
+    configure_logging(settings.logging, logs_dir=settings.paths.logs_dir)
+    target_db = db_path or (settings.paths.data_dir / "tracking.sqlite3")
+    tracker = ProjectTracker(target_db)
+    project = tracker.get_project(project_id)
+    if project is None:
+        typer.echo(f"Project '{project_id}' not found.", err=True)
+        raise typer.Exit(code=1)
+    activities = tracker.list_activities(project_id, limit=limit)
+
+    if as_json:
+        payload = {
+            "project": project.model_dump(mode="json"),
+            "activities": [a.model_dump(mode="json") for a in activities],
+        }
+        typer.echo(json.dumps(payload, indent=2, ensure_ascii=False))
+        return
+
+    typer.echo(f"Project : {project.name} ({project.project_id}, {project.status.value})")
+    typer.echo(f"Path    : {project.root_path}")
+    typer.echo(
+        f"Stats   : branch={project.active_branch or '-'}, "
+        f"modules={project.module_count}, symbols={project.symbol_count}, "
+        f"last_test={project.last_test_status or '-'}"
+    )
+    if activities:
+        typer.echo("Recent Activities:")
+        for act in activities:
+            typer.echo(f"  - [{act.activity_type.value}] {act.summary}")
 
 
 def main() -> None:

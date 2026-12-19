@@ -65,3 +65,13 @@ Stores agent task experiences for diagnostics and curated periodic training (`AG
 ### Index
 
 - `idx_experiences_quality (quality_status, task_type, created_at)`
+
+---
+
+## Tables: `projects` & `activities` (Milestone A8 — `data/tracking.sqlite3`)
+
+Stores registered engineering projects and explicit chronological technical activity events.
+
+- **`projects`:** `project_id` (PK), `name`, `root_path` (UNIQUE), `status` (`active`/`paused`/`archived`), `active_branch`, `module_count`, `symbol_count`, `last_test_status`, `notes`, `created_at`, `updated_at`.
+- **`activities`:** `activity_id` (PK), `project_id` (FK -> `projects.project_id` ON DELETE CASCADE), `activity_type`, `summary`, `metadata_json`, `created_at`.
+- **Index:** `idx_activities_project_time (project_id, created_at DESC)`.
