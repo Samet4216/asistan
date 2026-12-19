@@ -75,3 +75,13 @@ Stores registered engineering projects and explicit chronological technical acti
 - **`projects`:** `project_id` (PK), `name`, `root_path` (UNIQUE), `status` (`active`/`paused`/`archived`), `active_branch`, `module_count`, `symbol_count`, `last_test_status`, `notes`, `created_at`, `updated_at`.
 - **`activities`:** `activity_id` (PK), `project_id` (FK -> `projects.project_id` ON DELETE CASCADE), `activity_type`, `summary`, `metadata_json`, `created_at`.
 - **Index:** `idx_activities_project_time (project_id, created_at DESC)`.
+
+---
+
+## Tables: `documents`, `chunks` & `chunks_fts` (Milestone A10 — `data/knowledge.sqlite3`)
+
+Stores locally indexed Markdown, TXT, Python, and PDF documents for BM25 full-text retrieval.
+
+- **`documents`:** `source_path` (PK), `title`, `sha256` (incremental skip of unchanged files), `chunk_count`, `indexed_at`.
+- **`chunks`:** `chunk_id` (PK), `source_path` (FK -> `documents.source_path` ON DELETE CASCADE), `title`, `chunk_index`, `content`.
+- **`chunks_fts`:** SQLite FTS5 virtual table (`chunk_id UNINDEXED`, `title`, `content`, `tokenize='unicode61'`) supporting BM25 ranking over Turkish and English technical text.

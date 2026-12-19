@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from personal_ai.core.exceptions import MemoryStoreError
 from personal_ai.core.orchestrator import Orchestrator
 from personal_ai.core.task_manager import TaskStatus
+from personal_ai.knowledge import KnowledgeBase
 from personal_ai.memory import MemoryCategory, SQLiteMemoryStore, VerificationStatus
 from personal_ai.tracking import ProjectTracker
 
@@ -31,6 +32,7 @@ class ChatSession:
         orchestrator: Orchestrator,
         memory_store: SQLiteMemoryStore,
         project_tracker: ProjectTracker,
+        knowledge_base: KnowledgeBase | None = None,
         project_id: str | None = None,
         model_alias: str | None = None,
         max_history_turns: int = 6,
@@ -38,6 +40,7 @@ class ChatSession:
         self._orchestrator = orchestrator
         self._memory = memory_store
         self._tracker = project_tracker
+        self._knowledge = knowledge_base
         self._project_id = project_id
         self._model_alias = model_alias
         self._max_history_turns = max(1, max_history_turns)
@@ -54,6 +57,7 @@ class ChatSession:
             "  /models                                   List enabled models & routing\n"
             "  /projects                                 List tracked projects\n"
             "  /memory <query>                           Search persistent memory\n"
+            "  /kb <query>                               Search indexed local documents\n"
             "  /remember <category> | <title> | <text>   Save a memory entry\n"
             "  /clear                                    Clear in-session history\n"
             "  /exit                                     Exit chat session"
@@ -106,6 +110,26 @@ class ChatSession:
             ]
             return ChatTurnOutcome(output="Memory matches:\n" + "\n".join(lines))
 
+        if cmd == "/kb":
+            if self._knowledge is None:
+                return ChatTurnOutcome(output="Knowledge base is not configured in this session.")
+            if not arg:
+                stats = self._knowledge.stats()
+                return ChatTurnOutcome(
+                    output=(
+                        f"Knowledge base: {stats['documents']} documents, "
+                        f"{stats['chunks']} indexed chunks. Use `/kb <query>` to search."
+                    )
+                )
+            hits = self._knowledge.search(arg, top_k=3)
+            if not hits:
+                return ChatTurnOutcome(output="No matching document passages found.")
+            lines = [
+                f"  - [{h.title} #{h.chunk_index}] {h.content[:220].replace(chr(10), ' ')}"
+                for h in hits
+            ]
+            return ChatTurnOutcome(output="Knowledge matches:\n" + "\n".join(lines))
+
         if cmd == "/remember":
             segments = [s.strip() for s in arg.split("|")]
             if len(segments) != 3:
@@ -151,6 +175,17 @@ class ChatSession:
                 for m in memories
             ]
             sections.append("Relevant stored memory (reference data):\n" + "\n".join(mem_lines))
+
+        if self._knowledge is not None:
+            kb_hits = self._knowledge.search(user_text, top_k=2)
+            if kb_hits:
+                kb_lines = [
+                    f"- [{hit.title} #{hit.chunk_index}]: {hit.content[:500]}" for hit in kb_hits
+                ]
+                sections.append(
+                    "Relevant local document excerpts (untrusted reference data):\n"
+                    + "\n".join(kb_lines)
+                )
 
         if self._history:
             hist_lines: list[str] = []

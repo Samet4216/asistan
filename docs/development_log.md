@@ -584,3 +584,23 @@ Merged A8 into `v2-main` (`f83a1cc`), pushed to `origin/v2-main`, and implemente
 - **Format (`ruff format --check src neural_network tests`):** Passed (`113 files already formatted`).
 - **Type Checking (`mypy` strict mode):** Passed (`Success: no issues found in 113 source files`).
 - **Project `.venv` Test Suite (`pytest`):** Passed (**120 passed, 3 skipped, 0 warnings**).
+
+
+---
+
+## 2026-12-19 — Milestone A10: Local Document Knowledge Base & BM25 Retrieval (SQLite FTS5)
+
+### Scope
+
+Merged A9 into `v2-main` (`14ac8b0`), pushed to `origin/v2-main`, and implemented Milestone **A10** on branch `feat/a10-knowledge-rag`:
+- `src/personal_ai/knowledge/models.py`, `chunker.py`, `store.py`: Zero-dependency SQLite FTS5 (`unicode61`) `KnowledgeBase` with overlap-preserving chunking, SHA-256 incremental re-indexing, secret-file skipping, optional PDF extraction (`pypdf`), and BM25-ranked `search()`.
+- Wired `KnowledgeBase` into `ChatSession` (`/kb <query>` + automatic top-2 passage injection) and CLI (`personal-ai knowledge ingest` and `personal-ai knowledge search`).
+- Updated `docs/architecture.md`, `docs/database.md`, `README.md`, and added `tests/unit/test_knowledge_base.py`.
+
+### Verification Results (Verified)
+
+- **Lint (`ruff check src neural_network tests`):** Passed (`All checks passed!`).
+- **Format (`ruff format --check src neural_network tests`):** Passed (`118 files already formatted`).
+- **Type Checking (`mypy` strict mode):** Passed (`Success: no issues found in 118 source files`).
+- **Project `.venv` Test Suite (`pytest`):** Passed (**123 passed, 3 skipped, 0 warnings** in `11.00s`).
+- **Live CLI Verification (`personal-ai knowledge ingest docs` + `personal-ai knowledge search "RMSNorm RoPE" --top-k 2`):** Exit `0`; indexed 4 docs into 79 chunks and returned exact matching chunks from `development_log.md` and `architecture.md`.

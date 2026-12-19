@@ -1,6 +1,6 @@
 # Architecture Overview
 
-This document describes the **currently implemented** architecture of Personal Engineering AI (Milestones **M0**, **A1–A9**, and **B0–B6**). Future components listed in `TECHNICAL_SPECIFICATION.md` are intentionally omitted until implemented and verified.
+This document describes the **currently implemented** architecture of Personal Engineering AI (Milestones **M0**, **A1–A10**, and **B0–B6**). Future components listed in `TECHNICAL_SPECIFICATION.md` are intentionally omitted until implemented and verified.
 
 ## High-Level Component Flow (M0 + A1 + A2 + A3)
 
@@ -121,6 +121,7 @@ Configuration & Structured Logging (`config.py`, `logging.py`)
 - **`ExperienceCollector` (`learning/collector.py` — A7):** Records task outcomes in SQLite with secret scanning and strict quality gating (`ACCEPTED` only for test-verified successes; `DIAGNOSTIC_ONLY` for failed/rolled-back attempts; `REJECTED` for unverified outputs) and exports curated `ACCEPTED` examples to JSONL for periodic Track B training.
 - **`ModelVersionRegistry` (`learning/registry.py` — A7):** Tracks trained custom Transformer checkpoints, gates `promote()` by benchmark pass-rate and perplexity thresholds, and preserves `previous_version_id` for atomic `rollback()`.
 - **`ProjectTracker` (`tracking/tracker.py` — A8):** Explicit engineering-only SQLite tracker (`data/tracking.sqlite3`) recording registered projects (AST module/symbol counts + Git branch) and chronological technical activities with secret-rejection enforcement.
+- **`KnowledgeBase` (`knowledge/store.py` — A10):** Incremental local document & paper ingestion (`.md`, `.txt`, `.py`, and optional `.pdf` via `pypdf`) using SQLite FTS5 (`unicode61` tokenizer) with BM25 ranking, SHA-256 change detection, secret-file skipping, and automatic source-cited passage injection in `ChatSession`.
 
 ### 9. CLI Entry Point (`src/personal_ai/interface/cli.py`)
 
@@ -140,4 +141,6 @@ Exposes Typer commands:
 - `personal-ai project register <path> [--name NAME] [--notes TEXT] [--json]`
 - `personal-ai project list [--json]`
 - `personal-ai project status <project_id> [--limit N] [--json]`
-- `personal-ai chat [--model ALIAS] [--project PROJECT_ID] [--check-availability]` (interactive REPL with bounded history, memory recall, `/models`, `/projects`, `/memory`, `/remember`, `/clear`, `/exit`)
+- `personal-ai chat [--model ALIAS] [--project PROJECT_ID] [--check-availability]` (interactive REPL with bounded history, memory & knowledge recall, `/models`, `/projects`, `/memory`, `/kb`, `/remember`, `/clear`, `/exit`)
+- `personal-ai knowledge ingest <path...> [--db PATH] [--json]`
+- `personal-ai knowledge search "<query>" [--top-k N] [--db PATH] [--json]`

@@ -22,6 +22,7 @@ from personal_ai.core.exceptions import (
 from personal_ai.core.orchestrator import Orchestrator
 from personal_ai.core.task_manager import TaskStatus, TaskType
 from personal_ai.interface.chat import ChatSession
+from personal_ai.knowledge import KnowledgeBase, KnowledgeError
 from personal_ai.logging import configure_logging, get_logger
 from personal_ai.memory import MemoryCategory, SQLiteMemoryStore, VerificationStatus
 from personal_ai.models.router import ModelRouter, load_models_config
@@ -892,10 +893,12 @@ def chat_command(
     )
     memory_store = SQLiteMemoryStore(settings.paths.data_dir / "memory.sqlite3")
     project_tracker = ProjectTracker(settings.paths.data_dir / "tracking.sqlite3")
+    knowledge_base = KnowledgeBase(settings.paths.data_dir / "knowledge.sqlite3")
     session = ChatSession(
         orchestrator=orchestrator,
         memory_store=memory_store,
         project_tracker=project_tracker,
+        knowledge_base=knowledge_base,
         project_id=project,
         model_alias=model,
     )
@@ -914,6 +917,67 @@ def chat_command(
             typer.echo(f"\nAI{meta}:\n{outcome.output}\n")
         if outcome.should_exit:
             break
+
+
+knowledge_app = typer.Typer(help="Ingest and search local documents, notes, and papers (FTS5).")
+app.add_typer(knowledge_app, name="knowledge")
+
+
+@knowledge_app.command("ingest")
+def knowledge_ingest_command(
+    paths: Annotated[list[Path], typer.Argument(help="File or directory path(s) to index.")],
+    db_path: Annotated[Path | None, typer.Option("--db", help="Optional SQLite DB path.")] = None,
+    config: Annotated[Path | None, typer.Option("--config", "-c")] = None,
+    as_json: Annotated[bool, typer.Option("--json")] = False,
+) -> None:
+    """Index local Markdown, TXT, Python, or PDF files into the FTS5 knowledge base."""
+    settings = _load_or_exit(config)
+    configure_logging(settings.logging, logs_dir=settings.paths.logs_dir)
+    target_db = db_path or (settings.paths.data_dir / "knowledge.sqlite3")
+
+    try:
+        kb = KnowledgeBase(target_db)
+        report = kb.ingest(paths)
+    except KnowledgeError as exc:
+        typer.echo(f"Knowledge error: {exc}", err=True)
+        raise typer.Exit(code=1) from exc
+
+    if as_json:
+        typer.echo(json.dumps(report.model_dump(mode="json"), indent=2, ensure_ascii=False))
+        return
+    typer.echo(
+        f"Ingested: scanned={report.files_scanned}, indexed={report.files_indexed}, "
+        f"unchanged={report.files_skipped_unchanged}, chunks={report.chunks_written}"
+    )
+    for err in report.skipped_errors:
+        typer.echo(f"  skipped: {err}", err=True)
+
+
+@knowledge_app.command("search")
+def knowledge_search_command(
+    query: Annotated[str, typer.Argument(help="Natural-language or keyword search query.")],
+    top_k: Annotated[int, typer.Option("--top-k", "-k", min=1, max=20)] = 5,
+    db_path: Annotated[Path | None, typer.Option("--db", help="Optional SQLite DB path.")] = None,
+    config: Annotated[Path | None, typer.Option("--config", "-c")] = None,
+    as_json: Annotated[bool, typer.Option("--json")] = False,
+) -> None:
+    """Search indexed local documents using SQLite FTS5 BM25 ranking."""
+    settings = _load_or_exit(config)
+    configure_logging(settings.logging, logs_dir=settings.paths.logs_dir)
+    target_db = db_path or (settings.paths.data_dir / "knowledge.sqlite3")
+    kb = KnowledgeBase(target_db)
+    hits = kb.search(query, top_k=top_k)
+
+    if as_json:
+        payload = [h.model_dump(mode="json") for h in hits]
+        typer.echo(json.dumps(payload, indent=2, ensure_ascii=False))
+        return
+    if not hits:
+        typer.echo("No matching document passages found.")
+        return
+    for hit in hits:
+        preview = hit.content[:240].replace("\n", " ")
+        typer.echo(f"[{hit.title} #{hit.chunk_index}] ({hit.source_path})\n  {preview}\n")
 
 
 def main() -> None:
