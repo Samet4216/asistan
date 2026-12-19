@@ -623,3 +623,22 @@ Merged A10 into `v2-main` (`f46a091`), pushed to `origin/v2-main`, and implement
 - **Format (`ruff format --check src neural_network tests`):** Passed (`120 files already formatted`).
 - **Type Checking (`mypy` strict mode):** Passed (`Success: no issues found in 120 source files`).
 - **Project `.venv` Test Suite (`pytest`):** Passed (**125 passed, 3 skipped, 0 warnings**).
+
+
+---
+
+## 2026-12-19 — Milestone A12: Background Workspace Watcher & Continuous Learning Observer
+
+### Scope
+
+Merged A11 into `v2-main` (`ebf26ae`), pushed to `origin/v2-main`, and implemented Milestone **A12** on branch `feat/a12-workspace-watcher`:
+- `src/personal_ai/watching/watcher.py`: Allowlisted `WorkspaceWatcher` polling registered project directories (skipping secrets and hidden VCS/venv dirs), running `PythonASTParser` syntax/symbol inspection on every created/modified file, incrementally updating `KnowledgeBase`, logging `ProjectTracker` + `EPISODIC` memory entries, and gating `ExperienceCollector` entries (`ACCEPTED` only when `--run-tests` verifies pytest passes; syntax errors recorded as `DIAGNOSTIC_ONLY`).
+- `src/personal_ai/interface/cli.py`: Added `personal-ai watch <dir...> [--interval SEC] [--once] [--run-tests] [--json]`.
+- Added unit tests in `tests/unit/test_workspace_watcher.py`.
+
+### Verification Results (Verified)
+
+- **Lint (`ruff check src neural_network tests`):** Passed (`All checks passed!`).
+- **Format (`ruff format --check src neural_network tests`):** Passed (`123 files already formatted`).
+- **Type Checking (`mypy` strict mode):** Passed (`Success: no issues found in 123 source files`).
+- **Project `.venv` Test Suite (`pytest`):** Passed (**126 passed, 3 skipped, 0 warnings**).

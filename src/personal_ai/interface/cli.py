@@ -24,6 +24,7 @@ from personal_ai.core.task_manager import TaskStatus, TaskType
 from personal_ai.interface.chat import ChatSession
 from personal_ai.interface.web_server import WebAppContext, WebServerError, create_web_server
 from personal_ai.knowledge import KnowledgeBase, KnowledgeError
+from personal_ai.learning import ExperienceCollector
 from personal_ai.logging import configure_logging, get_logger
 from personal_ai.memory import MemoryCategory, SQLiteMemoryStore, VerificationStatus
 from personal_ai.models.router import ModelRouter, load_models_config
@@ -31,6 +32,7 @@ from personal_ai.repository.analyzer import RepositoryAnalyzer
 from personal_ai.repository.importer import RepositoryImporter
 from personal_ai.testing.test_runner import TestRunner
 from personal_ai.tracking import ProjectTracker, ProjectTrackerError
+from personal_ai.watching import WatchScanSummary, WorkspaceWatcher
 
 app = typer.Typer(
     name="personal-ai",
@@ -1025,6 +1027,81 @@ def serve_command(
         typer.echo("\nShutting down local server.")
     finally:
         server.server_close()
+
+
+@app.command("watch")
+def watch_command(
+    paths: Annotated[
+        list[Path],
+        typer.Argument(help="Allowlisted project directory path(s) to watch."),
+    ],
+    interval: Annotated[
+        float,
+        typer.Option("--interval", min=1.0, max=3600.0, help="Polling interval in seconds."),
+    ] = 10.0,
+    once: Annotated[
+        bool,
+        typer.Option("--once", help="Run a single scan pass and exit instead of looping."),
+    ] = False,
+    run_tests: Annotated[
+        bool,
+        typer.Option("--run-tests", help="Run pytest in sandbox on modified Python projects."),
+    ] = False,
+    config: Annotated[Path | None, typer.Option("--config", "-c")] = None,
+    as_json: Annotated[bool, typer.Option("--json")] = False,
+) -> None:
+    """Watch allowlisted project directories, analyze code edits, and collect experiences."""
+    settings = _load_or_exit(config)
+    configure_logging(settings.logging, logs_dir=settings.paths.logs_dir)
+    data_dir = settings.paths.data_dir
+
+    try:
+        watcher = WorkspaceWatcher(
+            watch_dirs=paths,
+            memory_store=SQLiteMemoryStore(data_dir / "memory.sqlite3"),
+            project_tracker=ProjectTracker(data_dir / "tracking.sqlite3"),
+            knowledge_base=KnowledgeBase(data_dir / "knowledge.sqlite3"),
+            experience_collector=ExperienceCollector(data_dir / "experiences.sqlite3"),
+            run_tests=run_tests,
+        )
+    except (FileNotFoundError, ValueError) as exc:
+        typer.echo(f"Watch error: {exc}", err=True)
+        raise typer.Exit(code=1) from exc
+
+    def _emit_summary(summary: WatchScanSummary) -> None:
+        if as_json:
+            typer.echo(json.dumps(summary.model_dump(mode="json"), indent=2, ensure_ascii=False))
+            return
+        typer.echo(
+            f"[watch] scanned={summary.files_scanned} changed={summary.files_changed} "
+            f"syntax_errors={summary.syntax_errors} kb_chunks={summary.kb_chunks_updated} "
+            f"experiences={summary.experiences_recorded}"
+        )
+        for ev in summary.events:
+            tag = "OK" if ev.syntax_ok else "SYNTAX_ERROR"
+            typer.echo(
+                f"  - ({ev.change_kind}) {ev.file_path} [{tag}, symbols={ev.symbol_count}, "
+                f"exp={ev.experience_quality or 'skipped'}]"
+            )
+
+    if once:
+        _emit_summary(watcher.scan_once())
+        return
+
+    baseline = watcher.seed_baseline()
+    typer.echo(
+        f"Watching {len(paths)} allowlisted directorie(s) "
+        f"(baseline={baseline} files, interval={interval}s, run_tests={run_tests}). "
+        "Press Ctrl+C to stop."
+    )
+    try:
+        watcher.watch_loop(
+            interval_seconds=interval,
+            seed_existing=False,
+            on_scan=_emit_summary,
+        )
+    except KeyboardInterrupt:
+        typer.echo("\nStopped workspace watcher.")
 
 
 def main() -> None:

@@ -2,7 +2,7 @@
 
 Local autonomous software engineering assistant and from-scratch neural network research platform.
 
-> **Current Status:** `Track A (M0 + A1–A11)` & `Track B (B0–B6 + Real-Data Trainer)` implemented and verified.  
+> **Current Status:** `Track A (M0 + A1–A12)` & `Track B (B0–B6 + Real-Data Trainer)` implemented and verified.  
 > - **Track A (`src/personal_ai/`):** Layered config, secret-redacting structured logging, `TaskManager` state machine, `EventBus`, `Orchestrator`, model-independent `ModelProvider` (`OllamaProvider`, `OpenAICompatibleProvider`, experimental `CustomTransformerProvider`), YAML `ModelRouter`, Python AST `RepositoryAnalyzer`, `CodingAgent` (atomic `SEARCH/REPLACE` patcher + syntax verification + isolated Git branching), shell-free `SandboxExecutor` + `TestRunner`, hypothesis-driven `DebuggingAgent`, 4-category SQLite `SQLiteMemoryStore`, benchmark-gated `ExperienceCollector` & `ModelVersionRegistry`, `ProjectTracker`, and interactive `personal-ai chat` REPL.
 > - **Track B (`neural_network/`):** From-scratch NumPy tensor/gradcheck foundation (B0), lossless Byte-Level BPE tokenizer (B1), Pre-LN `RMSNorm` + RoPE + `SwiGLU` causal `DecoderOnlyTransformer` (B2–B3), CUDA `bfloat16` AMP `Trainer` with atomic checkpoints & VRAM tracking (B4), perplexity/sampling/benchmark engine (B5), `CustomTransformerProvider` agent adapter (B6), and real-data directory/JSONL training script (`neural_network/scripts/train_from_corpus.py`).
 
@@ -93,6 +93,9 @@ personal-ai knowledge search "Kalman filtresi kovaryans" --top-k 5
 
 # Launch the localhost-only Web UI Dashboard & REST API (http://127.0.0.1:8080)
 personal-ai serve --port 8080
+
+# Watch allowlisted project folders in the background to analyze edits & collect verified experiences
+personal-ai watch . --interval 10 --run-tests
 
 # Train the from-scratch Transformer on real local files or JSONL (in a PyTorch CUDA venv)
 python -m neural_network.scripts.train_from_corpus --data-dir ./my_docs --jsonl ./my_dataset.jsonl --output-dir data/checkpoints/run_1 --device cuda
