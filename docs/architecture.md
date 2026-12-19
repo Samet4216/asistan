@@ -1,6 +1,6 @@
 # Architecture Overview
 
-This document describes the **currently implemented** architecture of Personal Engineering AI (Milestones **M0**, **A1**, **A2**, **A3**, and **B0–B3**). Future components listed in `TECHNICAL_SPECIFICATION.md` are intentionally omitted until implemented and verified.
+This document describes the **currently implemented** architecture of Personal Engineering AI (Milestones **M0**, **A1**, **A2**, **A3**, and **B0–B4**). Future components listed in `TECHNICAL_SPECIFICATION.md` are intentionally omitted until implemented and verified.
 
 ## High-Level Component Flow (M0 + A1 + A2 + A3)
 
@@ -82,7 +82,7 @@ Configuration & Structured Logging (`config.py`, `logging.py`)
 - **`TaskPlanner` (`planner.py`):** Produces minimal, scoped `TaskPlan` steps and acceptance criteria before any edit occurs.
 - **`CodingAgent` (`coding_agent.py`):** Model-independent agent coordinating analysis, planning, isolated Git branch creation, `ModelProvider` patch generation, Python `ast.parse` syntax verification with automatic rollback on syntax errors, and unified diff reporting.
 
-### 6. From-Scratch Neural Network Track (`neural_network/` — Milestones B0–B3)
+### 6. From-Scratch Neural Network Track (`neural_network/` — Milestones B0–B4)
 
 - **`math_ops.py` (B0):** Explicit tensor rank/shape/matmul validation (`ShapeError`), numerically stable `matmul`, `softmax`, `cross_entropy`, and `layer_norm` forward + analytical backward passes, and central-difference `numerical_gradient` / `check_gradients`.
 - **`tokenizer/` (B1):**
@@ -97,6 +97,11 @@ Configuration & Structured Logging (`config.py`, `logging.py`)
   - `feed_forward.py`: `SwiGLUFFN` (`W_down(SiLU(W_gate(x)) * W_up(x))`).
   - `transformer_block.py`: Pre-LN `TransformerBlock` with residual connections.
   - `decoder.py`: `DecoderOnlyTransformer` with GPT-2 residual initialization scaling, optional weight tying, shifted next-token cross-entropy loss, and autoregressive `generate()` (greedy / temperature / top-k / EOS stop).
+- **`data/` & `training/` (B4):**
+  - `data/dataset.py`: Secret-safe corpus loader (`load_text_corpus`), deterministic disjoint document-level train/val splitter (`prepare_token_splits`), and shifted next-token `TokenBlockDataset`.
+  - `training/config.py` & `training/scheduler.py`: `TrainingConfig` hyperparameter schema and `CosineWarmupScheduler` (linear warmup + cosine decay).
+  - `training/checkpoint.py`: Atomic checkpoint persistence (`save_checkpoint` / `load_checkpoint`) with model/optimizer states, hyperparameters, and metrics history.
+  - `training/trainer.py`: `Trainer` with decoupled-weight-decay AdamW, gradient accumulation, gradient clipping, CUDA AMP (`bfloat16`/`float16`), periodic train/val perplexity evaluation, overfitting detection, peak VRAM tracking, `best.pt`/`last.pt`/`run_metadata.json`, and `resume_from`.
 
 ### 7. CLI Entry Point (`src/personal_ai/interface/cli.py`)
 

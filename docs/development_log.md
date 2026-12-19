@@ -304,3 +304,45 @@ Implemented Milestones **B2 & B3** on branch `feat/b2-b3-transformer-architectur
 ### Next Steps
 
 - **B4 (Training Pipeline):** Dataset loader/packing, train/validation split, AdamW, warmup + cosine decay LR schedule, gradient clipping, overfitting detection, checkpoint save/resume, and RTX 4050 training run on a small real corpus.
+
+
+---
+
+## 2026-12-19 — Milestone B4: From-Scratch Training Pipeline
+
+### Scope
+
+Merged B2–B3 into `v2-main` (`4fe7cd8`), pushed to `origin/v2-main`, and implemented Milestone **B4** on branch `feat/b4-training-pipeline`:
+- `neural_network/data/dataset.py`:
+  - `load_text_corpus`: UTF-8 corpus loader skipping `.git`, `.venv`, caches, and secret files (`.env`, `*.key`, `*.pem`, `credentials.json`).
+  - `prepare_token_splits`: deterministic document-level train/validation split ensuring zero leakage between splits.
+  - `TokenBlockDataset`: packed next-token `(input_ids, target_ids)` dataset with deterministic batch iteration.
+- `neural_network/training/config.py`: `TrainingConfig` dataclass with full hyperparameter validation and dict serialization.
+- `neural_network/training/scheduler.py`: `CosineWarmupScheduler` (linear warmup + cosine annealing down to `min_learning_rate`).
+- `neural_network/training/checkpoint.py`: atomic `save_checkpoint` / `load_checkpoint` (`.tmp` + `os.replace`) storing weights, optimizer state, step counter, `best_val_loss`, model/training configs, and evaluation history.
+- `neural_network/training/trainer.py`: `Trainer` with decoupled-weight-decay AdamW (no decay on 1D norm/bias params), gradient accumulation, gradient clipping, CUDA AMP (`bfloat16` on RTX 4050 / `float16` + `GradScaler` fallback), periodic train/val perplexity evaluation, overfitting detection, peak VRAM telemetry, `best.pt`/`last.pt`/`run_metadata.json`, and exact `resume_from`.
+- Added pure-Python tests (`tests/unit/test_nn_data_and_schedule.py`) and PyTorch/CUDA trainer tests (`tests/unit/test_nn_training.py`).
+
+### Verification Results (Verified)
+
+- **Lint (`ruff check src neural_network tests`):** Passed (`All checks passed!`).
+- **Format (`ruff format --check src neural_network tests`):** Passed (`77 files already formatted`).
+- **Type Checking (`mypy` strict mode):** Passed (`Success: no issues found in 79 source files`).
+- **Project `.venv` Test Suite (`pytest`):** Passed (**93 passed, 2 skipped** in `8.43s`).
+- **CUDA `poyraz.env` Test Suite (`pytest tests/unit/test_nn_*.py -v`):** Passed (**24 passed, 0 failed** in `11.35s`), including `test_trainer_cuda_rtx4050_mixed_precision_and_vram_tracking`.
+- **Real-Corpus RTX 4050 Training Run** (`src/` + `neural_network/` + `docs/`, 56 documents, `vocab=512`, `d=256, L=4, H=4, ffn=768, T=128`, `3,541,248` params, `B=8, grad_accum=2, steps=60`, `torch.bfloat16`):
+  - Disjoint split: `122,700` train tokens / `21,546` validation tokens
+  - Validation loss: `6.3158` -> **`4.2394`** (`val_perplexity = 69.36`)
+  - Final train loss: `3.9625` (`overfitting_detected = False`)
+  - Peak GPU VRAM: **`163.40 MB`** (of `6,141 MB`)
+  - Training wall time (60 steps): **`6.52 s`**
+
+### Known Limitations & Deferred Work
+
+- Pure-Python BPE training on large corpora (>10 MB) will be slower than C/Rust tokenizers; sufficient for small personal/domain corpora now and can be optimized later if corpus size grows substantially.
+- Dedicated evaluation/sampling benchmarks (`perplexity`, `top-p`, repetition penalty, benchmark suite) and CLI/Agent `CustomTransformerProvider` integration are scheduled for **B5** and **B6**.
+
+### Next Steps
+
+- **B5 (Evaluation & Inference Engine):** Standalone `neural_network/evaluation/` (perplexity, structured JSON/routing accuracy benchmark) and `neural_network/inference/` (top-k, top-p/nucleus, temperature, repetition penalty, checkpoint-backed generator).
+- **B6 (Agent Integration):** Plug `CustomTransformerProvider(ModelProvider)` into `ModelRouter` as an experimental conductor/router backend, benchmarked before any default promotion.

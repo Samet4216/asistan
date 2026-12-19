@@ -28,9 +28,9 @@ htmlcov/
 *.key
 
 # Runtime artifacts, databases, logs, and workspaces
-logs/
-data/
-workspace/
+/logs/
+/data/
+/workspace/
 experiments/logs/
 experiments/results/
 *.log
