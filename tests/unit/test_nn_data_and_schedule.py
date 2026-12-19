@@ -9,8 +9,7 @@ import pytest
 
 from neural_network.data import (
     TokenBlockDataset,
-    build_held_out_benchmark_cases,
-    build_turkish_conductor_corpus,
+    load_jsonl_corpus,
     load_text_corpus,
     prepare_token_splits,
 )
@@ -92,15 +91,15 @@ def test_training_config_validation_and_roundtrip() -> None:
         TrainingConfig(learning_rate=1e-4, min_learning_rate=2e-4)
 
 
-def test_turkish_conductor_corpus_is_balanced_and_disjoint_from_held_out_benchmark() -> None:
-    docs = build_turkish_conductor_corpus(seed=42)
-    cases = build_held_out_benchmark_cases()
-
-    assert len(docs) >= 500
-    assert len(cases) == 15
-
-    # Ensure no held-out benchmark prompt appears verbatim in the training corpus.
-    train_blob = "\n".join(docs)
-    for case in cases:
-        prompt_only = case.prompt.replace("\nASSISTANT:", "").strip()
-        assert prompt_only not in train_blob
+def test_load_jsonl_corpus_reads_text_and_instruction_pairs(tmp_path: Path) -> None:
+    jsonl = tmp_path / "real.jsonl"
+    jsonl.write_text(
+        '{"text": "Gerçek Türkçe mühendislik notu."}\n'
+        '{"instruction": "RMSNorm nedir?", "output": "Kök ortalama kare normalizasyonudur."}\n',
+        encoding="utf-8",
+    )
+    docs = load_jsonl_corpus(jsonl)
+    assert len(docs) == 2
+    assert "Gerçek Türkçe" in docs[0]
+    assert "USER: RMSNorm nedir?" in docs[1]
+    assert "ASSISTANT: Kök ortalama kare" in docs[1]

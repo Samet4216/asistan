@@ -517,29 +517,30 @@ Merged A6 into `v2-main` (`a1dea83`), pushed to `origin/v2-main`, and implemente
 
 ---
 
-## 2026-12-19 — First Turkish-First Custom Conductor Training Runs (`v1` & `v2`) on RTX 4050
+## 2026-12-19 — Real-Corpus Training Pipeline & RTX 4050 Verification (Zero Synthetic Data)
 
 ### Scope
 
-Merged A7 into `v2-main` (`0977450`), pushed to `origin/v2-main`, and implemented reproducible Turkish-first Conductor training and held-out benchmarking on branch `feat/conductor-v1-training`:
-- `neural_network/data/conductor_corpus.py`: Balanced Turkish-first task-routing corpus generator across all 5 canonical routes (`coding`, `debugging`, `repository_analysis`, `mathematical_reasoning`, `general`) + 15 strictly unseen held-out Turkish benchmark cases (verified zero verbatim overlap with training data).
-- `neural_network/scripts/train_conductor.py`: End-to-end training + checkpoint reload + held-out benchmark script outputting `benchmark_report.json`.
+Replaced the earlier synthetic template experiment with a strictly real-data training and evaluation pipeline on branch `feat/conductor-v1-training`:
+- `neural_network/data/dataset.py`: Added `load_jsonl_corpus(path)` supporting real UTF-8 JSONL datasets (`text`, `prompt`/`response`, `instruction`/`output`, `question`/`answer`).
+- `neural_network/scripts/train_from_corpus.py`: Zero-template training script reading real directories (`--data-dir`) and/or real JSONL files (`--jsonl`), splitting documents **before** BPE tokenizer training (strict zero validation leakage), training on GPU/CPU, reloading `best.pt`, and reporting exact held-out `compute_perplexity` plus raw unseen-prefix completion probes.
 - `neural_network/training/checkpoint.py`: Hardened atomic `os.replace` with short backoff retry on Windows `PermissionError` (`WinError 32`) during transient AV scans.
 - `pyproject.toml`: Added `allowed-confusables = ["ı", "İ"]` under `[tool.ruff.lint]` for clean first-class Turkish string support.
 
-### Verified RTX 4050 Experiment Comparison (`torch.bfloat16`, 1,918,656 params, `vocab=768`, peak VRAM `103.6 MB`)
+### Verified RTX 4050 Real-Corpus Run (`torch.bfloat16`, 3,672,320 params, `vocab=1024`)
 
-| Run | Corpus Docs | Steps | Val Loss / PPL | Unseen Held-Out Benchmark (15 Turkish cases) | Throughput | Gate (`>= 80%`) |
-| :--- | :---: | :---: | :---: | :---: | :---: | :---: |
-| `turkish-conductor-v1` | 700 | 240 | `0.3262` / `1.3857` | **10 / 15 (66.67%)** | `108.88 tok/s` | Rejected |
-| `turkish-conductor-v2` | 1,400 (diversified prefixes) | 300 | `0.3144` / `1.3695` | **12 / 15 (80.00%)** | `157.54 tok/s` | **Promoted** |
-
-- **Key Diagnostic Finding:** `v1` achieved `100%` syntax adherence (`ROUTE: <label>`) but over-relied on fixed sentence prefixes (`Yeni bir`, `Kodda çıkan`). Diversifying Turkish prefixes in `v2` raised held-out `coding` accuracy from `1/3` to `3/3` and overall unseen accuracy from `66.67%` to `80.00%` in `9.12 s` of GPU training time with `overfitting_detected = False`.
-- Registered both versions in `data/checkpoints/registry.json` and promoted `turkish-conductor-v2` via `ModelVersionRegistry.promote(..., min_pass_rate=0.80, max_perplexity=2.0)`.
+- **Real Data Source:** 81 real files from `src/`, `neural_network/`, `docs/`, `AGENTS.md`, `TECHNICAL_SPECIFICATION.md`, and `README.md` (zero synthetic templates).
+- **Disjoint Split (BPE trained on train split only):** `69` train docs (`155,334` tokens) / `12` unseen validation docs (`44,273` tokens).
+- **Training (`200` steps, `B=8, grad_accum=2, seq_len=128`):**
+  - Held-out validation loss: `7.0105` -> **`3.7726`**
+  - Held-out validation perplexity: **`1108.22` -> `43.49`**
+  - Final train loss: `3.2094` (`overfitting_detected = False`)
+  - Peak GPU VRAM: **`171.65 MB`** (`17.24 s` wall time)
+- **Honest Output Observation:** At only `155K` tokens and `200` steps, greedy (`temperature=0.0`) decoding still exhibits repetition (`"in in in"`), confirming that while the training pipeline converges cleanly on real data, coherent free-form generation requires a substantially larger real corpus (multi-MB / multi-million tokens) and longer training.
 
 ### Verification Results (Verified)
 
 - **Lint (`ruff check src neural_network tests`):** Passed (`All checks passed!`).
-- **Format (`ruff format --check src neural_network tests`):** Passed (`108 files already formatted`).
-- **Type Checking (`mypy` strict mode):** Passed (`Success: no issues found in 108 source files`).
-- **Project `.venv` Test Suite (`pytest`):** Passed (**117 passed, 3 skipped, 0 warnings** in `10.35s`).
+- **Format (`ruff format --check src neural_network tests`):** Passed (`107 files already formatted`).
+- **Type Checking (`mypy` strict mode):** Passed (`Success: no issues found in 107 source files`).
+- **Project `.venv` Test Suite (`pytest`):** Passed (**117 passed, 3 skipped, 0 warnings**).

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import random
 from collections.abc import Iterator, Sequence
 from dataclasses import dataclass
@@ -55,6 +56,50 @@ def load_text_corpus(
                 continue
             if text.strip():
                 documents.append(text)
+
+    return documents
+
+
+def load_jsonl_corpus(path: Path) -> list[str]:
+    """Load real training documents from a UTF-8 JSONL file.
+
+    Supported record schemas per line:
+      - ``{"text": "..."}``
+      - ``{"prompt": "...", "response": "..."}``
+      - ``{"instruction": "...", "output": "..."}``
+      - ``{"question": "...", "answer": "..."}``
+    """
+    if not path.exists():
+        raise FileNotFoundError(f"JSONL corpus file does not exist: {path}")
+
+    documents: list[str] = []
+    with path.open("r", encoding="utf-8") as handle:
+        for line_no, raw_line in enumerate(handle, start=1):
+            stripped = raw_line.strip()
+            if not stripped:
+                continue
+            try:
+                obj = json.loads(stripped)
+            except json.JSONDecodeError as exc:
+                raise ValueError(f"Invalid JSON on line {line_no} of {path}: {exc}") from exc
+            if not isinstance(obj, dict):
+                continue
+
+            text_val = obj.get("text")
+            if isinstance(text_val, str) and text_val.strip():
+                documents.append(text_val.strip())
+                continue
+
+            for user_key, asst_key in (
+                ("prompt", "response"),
+                ("instruction", "output"),
+                ("question", "answer"),
+            ):
+                u = obj.get(user_key)
+                a = obj.get(asst_key)
+                if isinstance(u, str) and isinstance(a, str) and u.strip() and a.strip():
+                    documents.append(f"USER: {u.strip()}\nASSISTANT: {a.strip()}\n")
+                    break
 
     return documents
 
