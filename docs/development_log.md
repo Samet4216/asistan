@@ -434,3 +434,30 @@ Merged B6 into `v2-main` (`82e285a`), pushed to `origin/v2-main`, and implemente
 
 - **A5 (Debugging & Self-Correction Loop):** Connect `TestRunner` to `CodingAgent` so failing tests trigger structured hypothesis-driven repair iterations with a strict iteration cap and rollback on unresolved failures.
 - **First Custom Conductor Training Run (Track B):** Train and benchmark our first specialized routing/conductor model on RTX 4050.
+
+
+---
+
+## 2026-12-19 — Milestone A5: Debugging & Self-Correction Loop
+
+### Scope
+
+Merged A4 into `v2-main` (`925ec1f`), pushed to `origin/v2-main`, and implemented Milestone **A5** on branch `feat/a5-debugging-agent`:
+- `src/personal_ai/agents/debugging_agent.py`: `DebuggingAgent`, `DebugAttempt`, and `DebugSessionResult` implementing the full `AGENTS.md` Phase E self-correction loop:
+  - Runs initial `TestRunner.run_pytest` and exits immediately with zero edits if tests already pass.
+  - Iterates up to `max_iterations` (`1..5`), passing failing test details, source/test file context, and previously failed hypotheses to the routed `ModelProvider`.
+  - Applies atomic `SEARCH/REPLACE` patches with Python `ast.parse` syntax verification, re-runs pytest in the sandbox, rolls back failed attempts cleanly, and records full `AgentRunRecord` telemetry and task transitions (`ANALYZING -> EXECUTING -> TESTING -> REVISING -> COMPLETED/FAILED`).
+- `src/personal_ai/interface/cli.py`: Added `personal-ai debug <repo_path> [--target PATH] [--file PATH] [--max-iterations N] [--model ALIAS] [--json]`.
+- Added unit/integration tests in `tests/unit/test_debugging_agent.py` covering immediate pass short-circuit, multi-iteration rollback + second-hypothesis repair, and max-iteration blocker with original file preservation.
+
+### Verification Results (Verified)
+
+- **Lint (`ruff check src neural_network tests`):** Passed (`All checks passed!`).
+- **Format (`ruff format --check src neural_network tests`):** Passed (`96 files already formatted`).
+- **Type Checking (`mypy` strict mode):** Passed (`Success: no issues found in 96 source files`).
+- **Project `.venv` Test Suite (`pytest`):** Passed (**108 passed, 3 skipped, 0 warnings**).
+
+### Next Steps
+
+- **A6 (Persistent Memory & SQLite Storage):** SQLite persistence for tasks, runs, repository symbols, and the 4 memory categories (Identity, Project, Episodic, Skill) with source/timestamp/confidence/verification metadata; **OR**
+- **First Custom Conductor Training Run (Track B):** Train and benchmark our first specialized task-routing Transformer checkpoint on RTX 4050.

@@ -10,6 +10,7 @@ from typing import Annotated
 import typer
 
 from personal_ai.agents.coding_agent import CodingAgent
+from personal_ai.agents.debugging_agent import DebuggingAgent
 from personal_ai.config import AppSettings, load_settings
 from personal_ai.core.exceptions import (
     ConfigurationError,
@@ -586,6 +587,73 @@ def test_command(
         typer.echo(f"  FAILED {failure.test_id}{detail}")
 
     if not report.succeeded:
+        raise typer.Exit(code=1)
+
+
+@app.command("debug")
+def debug_command(
+    repo_path: Annotated[
+        Path,
+        typer.Argument(help="Target repository directory containing failing tests."),
+    ],
+    targets: Annotated[
+        list[str] | None,
+        typer.Option("--target", "-t", help="Optional test file(s) to run."),
+    ] = None,
+    files: Annotated[
+        list[str] | None,
+        typer.Option("--file", "-f", help="Relevant source file(s) to include in context."),
+    ] = None,
+    max_iterations: Annotated[
+        int,
+        typer.Option("--max-iterations", min=1, max=5, help="Maximum repair iterations."),
+    ] = 3,
+    model: Annotated[
+        str | None,
+        typer.Option("--model", "-m", help="Explicit model alias override."),
+    ] = None,
+    config: Annotated[
+        Path | None,
+        typer.Option("--config", "-c", help="Optional path to a YAML configuration file."),
+    ] = None,
+    models_config: Annotated[
+        Path | None,
+        typer.Option("--models-config", help="Optional path to models.yaml."),
+    ] = None,
+    as_json: Annotated[
+        bool,
+        typer.Option("--json", help="Emit complete DebugSessionResult as JSON."),
+    ] = False,
+) -> None:
+    """Run iterative hypothesis-driven test debugging with automatic rollback on failure."""
+    settings = _load_or_exit(config)
+    configure_logging(settings.logging, logs_dir=settings.paths.logs_dir)
+    router = _load_router_or_exit(models_config or settings.models_config_file)
+    agent = DebuggingAgent(model_router=router)
+
+    result = agent.debug(
+        repo_path=repo_path,
+        test_paths=targets or None,
+        target_files=files or (),
+        max_iterations=max_iterations,
+        model_alias=model,
+    )
+
+    if as_json:
+        typer.echo(json.dumps(result.model_dump(mode="json"), indent=2, ensure_ascii=False))
+        if result.status != TaskStatus.COMPLETED:
+            raise typer.Exit(code=1)
+        return
+
+    typer.echo(
+        f"Debug {result.task_id}: {result.status.value} "
+        f"(iterations={result.iterations_run}/{result.max_iterations}, {result.duration_ms}ms)"
+    )
+    for attempt in result.attempts:
+        tag = "PASS" if attempt.succeeded else "FAIL"
+        typer.echo(f"  [{attempt.iteration}] {tag}: {attempt.hypothesis}")
+    if result.error:
+        typer.echo(f"Blocker: {result.error}", err=True)
         raise typer.Exit(code=1)
 
 

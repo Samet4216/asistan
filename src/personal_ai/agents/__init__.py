@@ -10,6 +10,12 @@ from personal_ai.agents.context_builder import (
     ContextBuilder,
     FileContextSlice,
 )
+from personal_ai.agents.debugging_agent import (
+    DEBUGGING_PROMPT_VERSION,
+    DebugAttempt,
+    DebuggingAgent,
+    DebugSessionResult,
+)
 from personal_ai.agents.file_tools import WorkspaceFileTool
 from personal_ai.agents.patch import (
     PatchResult,
@@ -22,10 +28,14 @@ from personal_ai.agents.planner import PlanStep, TaskPlan, TaskPlanner
 
 __all__ = [
     "CODING_PROMPT_VERSION",
+    "DEBUGGING_PROMPT_VERSION",
     "CodingAgent",
     "CodingContext",
     "CodingTaskResult",
     "ContextBuilder",
+    "DebugAttempt",
+    "DebugSessionResult",
+    "DebuggingAgent",
     "FileContextSlice",
     "PatchResult",
     "PlanStep",

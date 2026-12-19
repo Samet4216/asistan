@@ -1,6 +1,6 @@
 # Architecture Overview
 
-This document describes the **currently implemented** architecture of Personal Engineering AI (Milestones **M0**, **A1–A4**, and **B0–B6**). Future components listed in `TECHNICAL_SPECIFICATION.md` are intentionally omitted until implemented and verified.
+This document describes the **currently implemented** architecture of Personal Engineering AI (Milestones **M0**, **A1–A5**, and **B0–B6**). Future components listed in `TECHNICAL_SPECIFICATION.md` are intentionally omitted until implemented and verified.
 
 ## High-Level Component Flow (M0 + A1 + A2 + A3)
 
@@ -83,6 +83,7 @@ Configuration & Structured Logging (`config.py`, `logging.py`)
 - **`ContextBuilder` (`context_builder.py`):** Ranks relevant files using explicit targets, filename mentions, and `SymbolIndex` matches within a strict character budget (`max_context_chars`) and computes transitive `impact_modules` and `related_test_files`.
 - **`TaskPlanner` (`planner.py`):** Produces minimal, scoped `TaskPlan` steps and acceptance criteria before any edit occurs.
 - **`CodingAgent` (`coding_agent.py`):** Model-independent agent coordinating analysis, planning, isolated Git branch creation, `ModelProvider` patch generation, Python `ast.parse` syntax verification with automatic rollback on syntax errors, and unified diff reporting.
+- **`DebuggingAgent` (`debugging_agent.py` — A5):** Hypothesis-driven self-correction loop pairing `TestRunner` with `ModelRouter`. Feeds failing pytest output and previously failed hypotheses into each iteration (preventing repeated failed fixes), applies atomic syntax-checked patches, rolls back unsuccessful attempts, enforces a strict `max_iterations` cap (`1..5`), and records every run in `TaskManager`.
 
 ### 6. From-Scratch Neural Network Track (`neural_network/` — Milestones B0–B5)
 
@@ -126,3 +127,4 @@ Exposes Typer commands:
 - `personal-ai import-repo <source> [--name NAME] [--json]`
 - `personal-ai code <repo_path> "<instruction>" [--file PATH] [--branch NAME] [--no-branch] [--dry-run] [--model ALIAS] [--json]`
 - `personal-ai test <repo_path> [--target PATH] [--timeout SEC] [--json]`
+- `personal-ai debug <repo_path> [--target PATH] [--file PATH] [--max-iterations N] [--model ALIAS] [--json]`
